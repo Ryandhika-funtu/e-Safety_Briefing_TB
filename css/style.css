@@ -238,3 +238,94 @@ tr.clickable { cursor: pointer; }
   .app-content { padding: 16px; }
   .tpl-pick { grid-template-columns: 1fr; }
 }
+
+/* ==========================================================================
+   POLISH v2  (timpa blok ini seluruhnya bila ingin mengubah tampilan)
+   ========================================================================== */
+:root { --bg: #eef2f7; --radius: 14px; --radius-sm: 10px; --shadow-1: 0 1px 2px rgba(0, 34, 64, .05), 0 4px 14px rgba(0, 34, 64, .05); }
+body { background: var(--bg); font-size: 14px; letter-spacing: -.005em; }
+
+/* sidebar */
+.app-sidebar { width: 256px; background: linear-gradient(180deg, #002b52 0%, #001a33 100%); box-shadow: 2px 0 18px rgba(0, 20, 40, .18); }
+.sidebar-brand { padding: 22px 20px 18px; border-bottom: 1px solid rgba(255, 255, 255, .09); }
+.sidebar-brand img { height: 34px; margin-bottom: 14px; }
+.sidebar-title { font-size: 15px; letter-spacing: -.01em; }
+.sidebar-subtitle { font-size: 11.5px; color: #8fb0d4; }
+.sidebar-nav { padding: 14px 12px; gap: 3px; }
+.nav-sep { padding: 16px 12px 6px; font-size: 10.5px; color: #5f84ab; letter-spacing: .1em; }
+.nav-btn { padding: 10px 12px; border: 0; border-radius: 10px; font-size: 13.5px; color: #b9cde3; }
+.nav-btn .svg-icon { width: 18px; height: 18px; opacity: .85; }
+.nav-btn:hover { background: rgba(255, 255, 255, .07); }
+.nav-btn.active { background: linear-gradient(90deg, #1676d2, #2b9bf4); color: #fff; box-shadow: 0 4px 14px rgba(22, 118, 210, .45); }
+.nav-btn.active .svg-icon { opacity: 1; }
+.sidebar-footer { padding: 12px; }
+
+/* topbar & konten */
+.app-topbar { padding: 14px 32px; min-height: 68px; background: rgba(255, 255, 255, .92); backdrop-filter: blur(8px); border-bottom: 1px solid #dfe6ef; }
+.app-brand-title { font-size: 21px; letter-spacing: -.02em; }
+.app-brand-sub { font-size: 12.5px; margin-top: 3px; }
+#userBadge { background: var(--accent-soft); color: var(--blue); border: 1px solid #c9dcf2; padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.app-content { max-width: 1280px; margin: 0 auto; padding: 28px 32px 56px; }
+.sim-banner { padding: 8px 32px; text-align: center; }
+
+/* kartu */
+.section-card { border: 1px solid #e1e8f1; border-radius: var(--radius); padding: 24px 26px; margin-bottom: 22px; box-shadow: var(--shadow-1); }
+.section-toolbar { margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid #edf1f6; }
+.section-title { font-size: 16px; }
+.section-title .svg-icon { width: 20px; height: 20px; padding: 5px; box-sizing: content-box; background: var(--accent-soft); color: var(--accent-btn); border-radius: 8px; }
+.section-hint { font-size: 12.5px; line-height: 1.5; margin: 6px 0 14px; }
+.grid-2, .grid-2-1 { gap: 22px; }
+
+/* tombol */
+button { height: 38px; padding: 0 16px; border-radius: 10px; font-size: 13px; letter-spacing: 0; }
+.btn-accent { background: linear-gradient(180deg, #2b8cf0, #1676d2); border-color: #1366b8; box-shadow: 0 1px 2px rgba(22, 118, 210, .35), 0 4px 10px rgba(22, 118, 210, .18); }
+.btn-accent:hover { background: linear-gradient(180deg, #1f7fe0, #0f62b5); }
+.btn-ghost { background: #fff; border-color: #d3dce8; }
+.btn-ghost:hover { background: #f4f7fb; border-color: #bccadb; }
+.btn-sm { height: 32px; padding: 0 12px; border-radius: 8px; }
+.btn-x { height: 32px; width: 32px; padding: 0; }
+.seg button { height: 32px; }
+
+/* form */
+input, select, textarea { height: 40px; border-radius: 10px; background: #fbfcfe; border-color: #d3dce8; font-size: 13.5px; }
+textarea { background: #fbfcfe; }
+input:hover, select:hover, textarea:hover { border-color: #b4c3d6; }
+input:focus, select:focus, textarea:focus { background: #fff; }
+.fg label { font-size: 11.5px; margin-bottom: 6px; color: #51657d; }
+.fg .help { font-size: 12px; margin-top: 5px; }
+.form-grid { gap: 18px 22px; }
+.filter-bar .search { background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%238895a7' stroke-width='2' stroke-linecap='round' viewBox='0 0 24 24'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E") no-repeat 14px center; padding-left: 38px; }
+
+/* tabel */
+.table-container { border-radius: 12px; border: 1px solid #e1e8f1; }
+th { background: #f3f6fa; padding: 12px 14px; font-size: 11px; }
+td { padding: 13px 14px; border-bottom: 1px solid #edf1f6; }
+tbody tr:hover { background: #f5f9ff; }
+.badge { padding: 2px 10px; font-size: 11.5px; }
+
+/* KPI */
+.kpi-grid { gap: 16px; margin-bottom: 22px; }
+.kpi { padding: 18px 20px; border-radius: var(--radius); border: 1px solid #e1e8f1; border-top: 0; position: relative; overflow: hidden; }
+.kpi::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--line-2); }
+.kpi.k-navy::before { background: var(--navy); } .kpi.k-accent::before { background: var(--accent); } .kpi.k-amber::before { background: #f59e0b; } .kpi.k-violet::before { background: var(--violet); } .kpi.k-red::before { background: var(--red); }
+.kpi-value { font-size: 32px; margin-top: 6px; }
+.kpi-sub { margin-top: 5px; }
+.bar-track { height: 10px; }
+.bar-fill { background: linear-gradient(90deg, #1676d2, #2b9bf4); }
+
+/* upload, log, catatan */
+.drop { padding: 34px 20px; border-radius: 14px; background: #f7faff; border: 2px dashed #b9cfe8; }
+.drop b { color: var(--navy); font-size: 14px; }
+.log-box { border-radius: 12px; padding: 14px 16px; font-size: 12.5px; }
+.note { border-radius: 10px; padding: 12px 14px; line-height: 1.5; }
+.kv { grid-template-columns: 170px 1fr; gap: 9px 14px; }
+.tpl { border-radius: 12px; padding: 12px; }
+.tpl.on { box-shadow: 0 0 0 3px rgba(43, 155, 244, .18); }
+.modal-box { border-radius: 16px; padding: 26px 28px; }
+.modal-head h3 { font-size: 18px; }
+
+/* login */
+.card { max-width: 410px; padding: 38px 34px 28px; border-radius: 18px; box-shadow: 0 24px 60px rgba(0, 10, 25, .45); border: 0; }
+.login-logo { height: 44px; }
+.logoTitle { font-size: 20px; letter-spacing: -.02em; }
+.card button.btn-wide { height: 44px; font-size: 14px; }
