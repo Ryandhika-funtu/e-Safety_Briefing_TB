@@ -427,7 +427,7 @@
       (g.waktuKirim ? '<dt>Waktu kirim</dt><dd>' + esc(g.waktuKirim) + '</dd>' : '') + (g.catatan ? '<dt>Catatan</dt><dd>' + esc(g.catatan) + '</dd>' : '') + '</dl>' +
       (can('editor') ? '<div class="mt"><div class="section-hint" style="margin-bottom:6px">Desain (render ulang tanpa memanggil AI teks)</div><div style="display:flex;gap:6px;flex-wrap:wrap">' + tpls + '</div></div>' : '') +
       '<div class="mt" style="display:flex;gap:8px;flex-wrap:wrap">' +
-      (ed ? '<button class="btn-ghost btn-sm" data-act="edit">Edit teks</button><button class="btn-ghost btn-sm" data-act="regen">Ganti gambar</button>' : '') +
+      (ed ? '<button class="btn-ghost btn-sm" data-act="edit">Edit teks</button><button class="btn-ghost btn-sm" data-act="gpdf">Foto PDF</button><button class="btn-ghost btn-sm" data-act="gikon">Pakai ilustrasi</button><button class="btn-ghost btn-sm" data-act="gpoll">Pollinations AI</button><button class="btn-ghost btn-sm" data-act="gnone">Tanpa gambar</button>' : '') +
       (canApprove ? '<button class="btn-ok btn-sm" data-act="approve">Setujui</button><button class="btn-outline-danger btn-sm" data-act="reject">Tolak</button>' : '') +
       (ed && g.status === 'Disetujui' ? '<button class="btn-ghost btn-sm" data-act="unapprove">Batalkan persetujuan</button>' : '') +
       (ed && g.fileId && ['Terkirim', 'Simulasi Terkirim'].indexOf(g.status) < 0 ? '<button class="btn-accent btn-sm" data-act="send">' + (sim ? 'Kirim (simulasi)' : 'Kirim ke WhatsApp') + '</button>' : '') +
@@ -443,7 +443,8 @@
       var a = b.dataset.act;
       var run = function (txt, p) { return busy(txt, p).then(function (ng) { if (ng) after(ng); }).catch(function (er) { toast(er.message, 'err'); }); };
       if (a === 'tpl') return run('Merender ulang poster dengan desain baru...', api('gen.rerender', { id: g.id, templateId: b.dataset.t }));
-      if (a === 'regen') return run('Membuat gambar baru dan merender ulang...', api('gen.rerender', { id: g.id, regenImage: true, gambarMode: 'gemini' }));
+      var gm = { gpdf: 'pdf_ikon', gikon: 'ikon', gpoll: 'poll', gnone: 'none' }[a];
+      if (gm) return run('Mengganti gambar dan merender ulang...', api('gen.rerender', { id: g.id, regenImage: true, gambarMode: gm }));
       if (a === 'edit') return openGenEdit(g, after);
       if (a === 'copy') { navigator.clipboard.writeText(g.caption || '').then(function () { toast('Caption disalin'); }); return; }
       var statusCall = function (st, msg) { return api('gen.status', { id: g.id, status: st }).then(function () { toast(msg); return api('gen.get', { id: g.id }); }); };
@@ -503,7 +504,7 @@
         '<div class="fg hidden" id="gSbs"><label>SBS sumber</label><select id="selSbs">' + sbs.map(function (s) { return '<option value="' + esc(s.id) + '" ' + (pre.refId === s.id ? 'selected' : '') + '>' + esc((s.no || '-') + ' (' + s.tahun + ') ' + s.judul) + '</option>'; }).join('') + '</select></div>' +
         '<div class="fg hidden" id="gTopik"><label>Topik custom</label><select id="selTopik">' + topik.map(function (t) { return '<option value="' + esc(t.id) + '" ' + (pre.refId === t.id ? 'selected' : '') + '>' + esc(t.judul + ' [' + t.status + ']') + '</option>'; }).join('') + '</select></div>' +
         '<div class="fg"><label>Desain</label><div class="tpl-pick" id="tplPick">' + tpls.map(function (t, i) { return '<div class="tpl ' + (t.id === tpl ? 'on' : '') + '" data-t="' + t.id + '"><i class="t' + (i + 1) + '"></i><b>' + esc(t.id + ' ' + t.nama) + '</b><span>' + esc(t.deskripsi) + '</span></div>'; }).join('') + '</div></div>' +
-        '<div class="fg c6"><label>Sumber gambar</label><select id="selImg"><option value="auto">Otomatis: dari PDF, jika tidak ada pakai Gemini</option><option value="pdf">Hanya dari PDF sumber</option><option value="gemini">Hanya buat dengan Gemini</option><option value="none">Tanpa gambar</option></select></div>' +
+        '<div class="fg"><label>Sumber gambar</label><select id="selImg"><option value="pdf_ikon">Foto PDF, jika tidak ada pakai ilustrasi/ikon (disarankan)</option><option value="pdf_poll">Foto PDF, lalu Pollinations AI, lalu ikon</option><option value="poll">Pollinations AI, lalu ikon</option><option value="pdf">Hanya foto dari PDF</option><option value="ikon">Hanya ilustrasi/ikon bermerek</option><option value="none">Tanpa gambar</option></select></div>' +
         '<div class="fg c6"><label>Tanggal poster</label><input type="date" id="selDate"></div></div>' +
         '<div class="mt"><button class="btn-accent" id="btnGen">Buat poster</button></div></div>' +
         '<div class="section-card" id="resCard"><div class="section-title">Hasil</div><div class="poster-empty mt">Poster akan tampil di sini setelah dibuat. Proses biasanya 1 sampai 3 menit.</div></div></div>';
@@ -563,7 +564,7 @@
      ===================================================================== */
   var OPT_LABEL = {
     APPROVAL_MODE: { wajib: 'Wajib approve', otomatis: 'Otomatis tanpa approve' },
-    GAMBAR_MODE: { auto: 'Otomatis: PDF dulu, lalu Gemini', pdf: 'Hanya dari PDF', gemini: 'Hanya Gemini', none: 'Tanpa gambar' },
+    GAMBAR_MODE: { pdf_ikon: 'Foto PDF, jika tidak ada pakai ilustrasi/ikon (disarankan)', pdf_poll: 'Foto PDF, lalu Pollinations AI, lalu ikon', poll: 'Pollinations AI, lalu ikon', pdf: 'Hanya foto dari PDF', ikon: 'Hanya ilustrasi/ikon bermerek', gemini: 'Hanya Gemini (berbayar)', auto: 'PDF, Gemini, lalu ikon (berbayar)', none: 'Tanpa gambar' },
     DEFAULT_TEMPLATE: { T1: 'T1 GMF Classic', T2: 'T2 Navy Bold', T3: 'T3 Fresh Light' },
     FONNTE_MODE: { SIMULASI: 'SIMULASI (tidak mengirim)', LIVE: 'LIVE (kirim nyata)' },
     GMAIL_INTAKE: { OFF: 'Nonaktif', ON: 'Aktif' }
