@@ -13,6 +13,7 @@
 
   /* ---------------- ikon ---------------- */
   var ICON = {
+    chart: '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
     home: '<path d="M3 11l9-8 9 8M5 10v10h14V10"/>',
     db: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
     upload: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
@@ -126,6 +127,7 @@
     dashboard: ['Dashboard', 'Ringkasan database dan poster harian'],
     sbs: ['Database SBS', 'Hasil ekstraksi semua Safety Briefing Sheet lintas tahun'],
     ingest: ['Upload dan Sinkron', 'Masukkan PDF baru atau pindai folder Drive'],
+    analytic: ['Analytic', 'Topik, jenis kejadian, tipe pesawat, dan kejadian berulang'],
     topik: ['Topik Custom', 'Tema safety baru yang ingin diangkat'],
     poster: ['Buat Poster', 'Susun Daily Safety Sheet A4 dari database atau topik'],
     riwayat: ['Riwayat dan Approval', 'Daftar poster, persetujuan, dan pengiriman'],
@@ -141,6 +143,7 @@
       ['_', 'Data', null],
       ['sbs', 'Database SBS', 'db', 'viewer'],
       ['ingest', 'Upload dan Sinkron', 'upload', 'editor'],
+      ['analytic', 'Analytic', 'chart', 'viewer'],
       ['topik', 'Topik Custom', 'star', 'viewer'],
       ['_', 'Poster', null],
       ['poster', 'Buat Poster', 'poster', 'editor'],
@@ -187,6 +190,78 @@
   function refreshSim() { $('#simBanner').classList.toggle('hidden', S.pref.fonnteMode === 'LIVE'); }
   function ensureSbs(force) { if (S.sbs && !force) return Promise.resolve(S.sbs); return api('sbs.list').then(function (r) { S.sbs = r; return r; }); }
   function ensureTpls() { if (S.tpls) return Promise.resolve(S.tpls); return api('templates').then(function (r) { S.tpls = r; return r; }); }
+
+
+  /* =====================================================================
+     ANALYTIC
+     ===================================================================== */
+  function anaBars(obj, color) {
+    var keys = Object.keys(obj).sort(function (x, y) { return obj[y] - obj[x]; });
+    var max = Math.max.apply(null, keys.map(function (k) { return obj[k]; }).concat([1]));
+    return keys.map(function (k) {
+      return '<div class="bar-row bar-wide"><span class="lbl">' + esc(k) + '</span><div class="bar-track"><div class="bar-fill ' + (color || '') + '" style="width:' + Math.round(obj[k] / max * 100) + '%"></div></div><span class="num">' + obj[k] + '</span></div>';
+    }).join('') || '<div class="muted">Tidak ada data</div>';
+  }
+  function viewAnalytic(el) {
+    var F = S.ana || (S.ana = { dari: '', sampai: '', pesawat: '', kejadian: '', kategori: '' });
+    function load() {
+      el.querySelector('#anaBody') && (el.querySelector('#anaBody').style.opacity = .5);
+      return api('analytics.get', F).then(function (d) { draw(d); }).catch(function (e) { el.innerHTML = '<div class="section-card"><div class="form-error">' + esc(e.message) + '</div></div>'; });
+    }
+    function opt(list, cur, all, key) {
+      return '<option value="">' + all + '</option>' + list.map(function (o) { var v = key ? o[key] : o, t = key ? o.nama : o; return '<option value="' + esc(v) + '" ' + (String(v) === String(cur) ? 'selected' : '') + '>' + esc(t) + '</option>'; }).join('');
+    }
+    function draw(d) {
+      var yrs = d.tahunTersedia, years = Object.keys(d.byYear).map(Number).sort();
+      var ac = Object.keys(d.pesawat).filter(function (k) { return k !== 'Tidak disebut'; }).sort(function (x, y) { return d.pesawat[y] - d.pesawat[x]; })[0];
+      var kejTop = Object.keys(d.kejadian).sort(function (x, y) { return d.kejadian[y] - d.kejadian[x]; })[0];
+      var maxCell = 1; d.trendKategori.forEach(function (t) { years.forEach(function (y) { maxCell = Math.max(maxCell, (t.perTahun || {})[y] || 0); }); });
+      el.innerHTML =
+        '<div class="note">Angka dihitung dari isi database SBS dengan aturan kata kunci, bukan oleh AI, sehingga hasilnya sama setiap dihitung ulang. Periode memakai tahun pada nomor SBS karena tanggal kejadian tidak tercantum di dokumen. Ringkasan naratif oleh AI bersifat opsional dan memakai satu panggilan Gemini.</div>' +
+        '<div class="section-card"><div class="form-grid">' +
+        '<div class="fg c3"><label>Dari tahun</label><select id="fDari">' + opt(yrs, d.periode.dari, 'Awal') + '</select></div>' +
+        '<div class="fg c3"><label>Sampai tahun</label><select id="fSampai">' + opt(yrs, d.periode.sampai, 'Akhir') + '</select></div>' +
+        '<div class="fg c3"><label>Tipe pesawat</label><select id="fAc">' + opt(d.opsi.pesawat, F.pesawat, 'Semua') + '</select></div>' +
+        '<div class="fg c3"><label>Jenis kejadian</label><select id="fEv">' + opt(d.opsi.kejadian, F.kejadian, 'Semua') + '</select></div>' +
+        '<div class="fg c6"><label>Topik</label><select id="fKat">' + opt(d.opsi.kategori, F.kategori, 'Semua', 'kode') + '</select></div>' +
+        '<div class="fg c6" style="display:flex;gap:8px;align-items:flex-end"><button class="btn-ghost" id="fReset">Atur ulang</button><button class="btn-accent" id="fAi">Ringkasan AI</button></div>' +
+        '</div></div>' +
+        '<div id="anaBody">' +
+        '<div class="kpi-grid">' +
+        '<div class="kpi k-accent"><div class="kpi-label">SBS dianalisis</div><div class="kpi-value">' + d.total + '</div><div class="kpi-sub">dari ' + d.totalSemua + ' SBS, periode ' + d.periode.dari + ' sampai ' + d.periode.sampai + '</div></div>' +
+        '<div class="kpi"><div class="kpi-label">Kelompok berulang</div><div class="kpi-value">' + d.jumlahCluster + '</div><div class="kpi-sub">' + d.sbsBerulang + ' SBS, ' + d.lintasTahun + ' kelompok lintas tahun</div></div>' +
+        '<div class="kpi"><div class="kpi-label">Kejadian terbanyak</div><div class="kpi-value kpi-text">' + esc(kejTop || '-') + '</div><div class="kpi-sub">' + (kejTop ? d.kejadian[kejTop] + ' SBS' : '') + '</div></div>' +
+        '<div class="kpi"><div class="kpi-label">Pesawat terbanyak</div><div class="kpi-value kpi-text">' + esc(ac || '-') + '</div><div class="kpi-sub">' + (ac ? d.pesawat[ac] + ' SBS' : 'belum ada tipe yang disebut') + '</div></div>' +
+        '</div>' +
+        '<div id="aiBox"></div>' +
+        '<div class="grid-2"><div class="section-card"><div class="section-title">Jenis kejadian</div><div class="mt">' + anaBars(d.kejadian) + '</div></div>' +
+        '<div class="section-card"><div class="section-title">Topik utama</div><div class="mt">' + anaBars(d.kategori, 'green') + '</div></div></div>' +
+        '<div class="grid-2"><div class="section-card"><div class="section-title">Tipe pesawat yang disebut</div><div class="mt">' + anaBars(d.pesawat) + '</div></div>' +
+        '<div class="section-card"><div class="section-title">Tingkat risiko</div><div class="mt">' + anaBars(d.byRisk, 'green') + '</div></div></div>' +
+        '<div class="section-card"><div class="section-title">Tren topik per tahun</div><div class="table-container mt"><table class="heat"><thead><tr><th>Topik</th>' + years.map(function (y) { return '<th class="c">' + y + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        (d.trendKategori.map(function (t) { return '<tr><td class="cell-main">' + esc(t.nama) + '</td>' + years.map(function (y) { var v = (t.perTahun || {})[y] || 0; return '<td class="c"><span class="hc" style="background:rgba(11,94,158,' + (v ? (0.12 + 0.7 * v / maxCell).toFixed(2) : 0) + ');color:' + (v / maxCell > 0.5 ? '#fff' : 'var(--navy)') + '">' + (v || '') + '</span></td>'; }).join('') + '</tr>'; }).join('') || '<tr><td class="table-empty">Tidak ada data</td></tr>') +
+        '</tbody></table></div></div>' +
+        '<div class="section-card"><div class="section-title">Kejadian berulang</div><p class="section-hint">SBS dikelompokkan bila kata kuncinya mirip, atau jenis kejadian, tipe pesawat, dan topik utamanya sama dengan minimal dua kata kunci bersama. Kelompok lintas tahun menandakan masalah yang muncul kembali.</p><div class="mt">' +
+        (d.clusters.length ? d.clusters.map(function (c) {
+          return '<details class="clu"><summary><span class="clu-n">' + c.n + '</span><span class="clu-t">' + esc(c.label) + '</span><span class="clu-m">' + c.tahun.join(', ') + (c.lintasTahun ? ' <span class="badge badge-warn">lintas tahun</span>' : '') + '</span></summary>' +
+            '<div class="clu-b">' + (c.kejadian.length ? '<div class="cell-sub">Kejadian: ' + esc(c.kejadian.join(', ')) + (c.pesawat.length ? ' &middot; Pesawat: ' + esc(c.pesawat.join(', ')) : '') + '</div>' : '') +
+            c.items.map(function (i) { return '<div class="clu-i"><span class="badge">' + esc(i.no) + '</span> ' + esc(i.judul) + '</div>'; }).join('') + '</div></details>';
+        }).join('') : '<div class="muted">Belum ada kejadian yang berulang pada filter ini.</div>') + '</div></div>' +
+        '<div class="grid-2"><div class="section-card"><div class="section-title">Part number yang berulang</div><div class="mt">' + (d.partBerulang.length ? d.partBerulang.map(function (p) { return '<span class="chip">' + esc(p.nama) + ' <b>' + p.n + 'x</b></span>'; }).join('') : '<div class="muted">Tidak ada</div>') + '</div></div>' +
+        '<div class="section-card"><div class="section-title">Kata kunci teratas</div><div class="mt">' + (d.kataKunci.length ? d.kataKunci.map(function (p) { return '<span class="chip">' + esc(p.nama) + ' <b>' + p.n + '</b></span>'; }).join('') : '<div class="muted">Tidak ada</div>') + '</div></div></div>' +
+        '</div>';
+      function pick() { F.dari = $('#fDari').value; F.sampai = $('#fSampai').value; F.pesawat = $('#fAc').value; F.kejadian = $('#fEv').value; F.kategori = $('#fKat').value; return load(); }
+      ['#fDari', '#fSampai', '#fAc', '#fEv', '#fKat'].forEach(function (s) { $(s).onchange = pick; });
+      $('#fReset').onclick = function () { S.ana = F = { dari: '', sampai: '', pesawat: '', kejadian: '', kategori: '' }; load(); };
+      $('#fAi').onclick = function (e) {
+        var b = e.currentTarget; if (!can('editor')) { toast('Hanya editor atau admin yang dapat memakai ringkasan AI', 'err'); return; }
+        spin(b, true);
+        api('analytics.ai', F).then(function (r) { $('#aiBox').innerHTML = '<div class="section-card ai-box"><div class="section-title">Ringkasan AI <span class="badge badge-info">' + esc(r.model) + '</span></div><div class="ai-text">' + esc(r.teks) + '</div></div>'; })
+          .catch(function (er) { toast(er.message, 'err'); }).then(function () { spin(b, false); });
+      };
+    }
+    return load();
+  }
 
   /* =====================================================================
      DASHBOARD
@@ -773,7 +848,7 @@
     return Promise.resolve();
   }
 
-  var VIEWS = { dashboard: viewDashboard, sbs: viewSbs, ingest: viewIngest, topik: viewTopik, poster: viewPoster, riwayat: viewRiwayat, fonnte: viewFonnte, pengaturan: viewPengaturan, users: viewUsers, log: viewLog, profil: viewProfil };
+  var VIEWS = { analytic: viewAnalytic, dashboard: viewDashboard, sbs: viewSbs, ingest: viewIngest, topik: viewTopik, poster: viewPoster, riwayat: viewRiwayat, fonnte: viewFonnte, pengaturan: viewPengaturan, users: viewUsers, log: viewLog, profil: viewProfil };
 
   /* ---------------- boot ---------------- */
   document.addEventListener('DOMContentLoaded', function () {
