@@ -90,6 +90,7 @@
   }
   function logout(silent) {
     localStorage.removeItem('esbs_sess');
+    document.documentElement.classList.remove('has-sess');
     S.token = null; S.user = null; S.sbs = null;
     $('#appShell').classList.add('hidden');
     $('#loginPage').classList.remove('hidden');
@@ -725,7 +726,8 @@
     var s = loadSess();
     if (s) {
       S.token = s.token; S.user = s.user;
-      api('me').then(function () { startApp(); api('dashboard').then(function (d) { S.pref = d.pengaturan; S.pref.defaultTpl = ''; refreshSim(); }).catch(function () { }); }).catch(function () { logout(true); });
-    }
+      startApp();   // langsung buka aplikasi dari sesi tersimpan; token diverifikasi server lewat panggilan pertama
+      api('dashboard').then(function (d) { S.pref = d.pengaturan; S.pref.defaultTpl = ''; refreshSim(); }).catch(function () { });
+    } else { document.documentElement.classList.remove('has-sess'); }
   });
 })();
