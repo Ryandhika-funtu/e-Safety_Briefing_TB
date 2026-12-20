@@ -593,7 +593,7 @@
   var OPT_LABEL = {
     APPROVAL_MODE: { wajib: 'Wajib approve', otomatis: 'Otomatis tanpa approve' },
     GAMBAR_MODE: { pdf_ikon: 'Foto PDF, jika tidak ada pakai ilustrasi/ikon (disarankan)', pdf_poll: 'Foto PDF, lalu Pollinations AI, lalu ikon', poll: 'Pollinations AI, lalu ikon', pdf: 'Hanya foto dari PDF', ikon: 'Hanya ilustrasi/ikon bermerek', gemini: 'Hanya Gemini (berbayar)', auto: 'PDF, Gemini, lalu ikon (berbayar)', none: 'Tanpa gambar' },
-    DEFAULT_TEMPLATE: { T1: 'T1 GMF Classic', T2: 'T2 Navy Bold', T3: 'T3 Fresh Light' },
+    DEFAULT_TEMPLATE: { T1: 'T1 GMF Classic', T2: 'T2 Navy Bold', T3: 'T3 Fresh Light', T4: 'T4 Hero Foto', T5: 'T5 Majalah', T6: 'T6 Daftar Periksa', ACAK: 'Acak (berganti tiap poster)' },
     FONNTE_MODE: { SIMULASI: 'SIMULASI (tidak mengirim)', LIVE: 'LIVE (kirim nyata)' },
     GMAIL_INTAKE: { OFF: 'Nonaktif', ON: 'Aktif' }
   };
