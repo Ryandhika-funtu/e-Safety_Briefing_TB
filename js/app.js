@@ -354,15 +354,19 @@
       chain.then(function () { S.sbs = null; log('Selesai.'); });
     }
     $('#scanBtn').onclick = function () {
-      var b = this; b.disabled = true; log('Memindai folder Drive...');
-      var rounds = 0;
+      var b = this; b.disabled = true; log('Memindai folder Drive. Setiap putaran memproses maksimal 3 PDF (sekitar 1 sampai 2 menit), mohon tunggu...');
+      var rounds = 0, tot = 0;
       (function loop() {
+        var t0 = Date.now();
         api('sbs.scan', {}).then(function (r) {
-          log('Putaran ' + (++rounds) + ': diproses ' + r.diproses + ', gagal ' + r.gagal + ', duplikat ' + r.duplikat + ', sisa ' + r.sisa + ' (total PDF ' + r.totalPdf + ')');
+          rounds++; tot += r.diproses;
+          (r.items || []).forEach(function (x) { log('  ' + x); });
+          log('Putaran ' + rounds + ' (' + Math.round((Date.now() - t0) / 1000) + ' dtk): berhasil ' + r.diproses + ', gagal ' + r.gagal + ', duplikat ' + r.duplikat + ' | sisa ' + r.sisa + ' dari ' + r.baru + ' file baru (total PDF ' + r.totalPdf + ')');
           (r.errors || []).forEach(function (x) { log('  ! ' + x); });
-          if (r.sisa > 0 && (r.diproses + r.gagal + r.duplikat) > 0 && rounds < 40) return loop();
-          S.sbs = null; log('Selesai.'); b.disabled = false;
-        }).catch(function (e) { log('BERHENTI: ' + e.message); b.disabled = false; });
+          if (r.berhenti) { log('BERHENTI: kuota Gemini terbatas. Coba lagi nanti, file yang belum diproses tidak hilang.'); S.sbs = null; b.disabled = false; return; }
+          if (r.sisa > 0 && (r.diproses + r.gagal + r.duplikat) > 0 && rounds < 200) return loop();
+          S.sbs = null; log('Selesai. Total berhasil ' + tot + ' file.'); b.disabled = false;
+        }).catch(function (e) { log('BERHENTI: ' + e.message + ' (tekan Mulai pindai lagi untuk melanjutkan, file yang sudah masuk dilewati)'); b.disabled = false; });
       })();
     };
     return Promise.resolve();
