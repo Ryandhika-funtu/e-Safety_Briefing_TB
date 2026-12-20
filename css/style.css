@@ -260,3 +260,22 @@ html.modal-open, html.modal-open body { overflow: hidden; }
 .fp-n { display: block; font: 600 11px/1.2 Inter, sans-serif; color: var(--muted); margin-bottom: 3px; }
 .fp-s { display: block; font-size: 17px; color: var(--navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fp-prev { margin-top: 8px; padding: 12px; background: #f4f8fc; border: 1px dashed var(--line-2); border-radius: 8px; font-size: 20px; color: var(--navy); }
+
+/* Analytic */
+.bar-wide .lbl { width: 210px; color: var(--text); }
+.kpi-text { font-size: 18px; line-height: 1.3; min-height: 46px; }
+.bar-fill.green { background: linear-gradient(90deg, #0a2f55, #1d5f9e); }
+table.heat th.c, table.heat td.c { text-align: center; }
+.hc { display: inline-block; min-width: 34px; padding: 5px 6px; font-weight: 700; font-size: 12px; }
+.clu { border: 1px solid var(--line); margin-bottom: 8px; background: #fff; }
+.clu summary { cursor: pointer; display: flex; gap: 12px; align-items: center; padding: 10px 12px; list-style: none; }
+.clu summary::-webkit-details-marker { display: none; }
+.clu-n { background: #1676d2; color: #fff; font-weight: 700; min-width: 28px; text-align: center; padding: 3px 0; }
+.clu-t { flex: 1; font-weight: 600; color: var(--navy); }
+.clu-m { font-size: 12px; color: var(--muted); }
+.clu-b { padding: 4px 14px 12px 52px; }
+.clu-i { padding: 4px 0; font-size: 13px; }
+.chip { display: inline-block; background: #eef3f9; border: 1px solid var(--line); padding: 4px 10px; margin: 0 6px 6px 0; font-size: 12.5px; }
+.ai-box { border-left: 4px solid var(--blue, #0b5e9e); }
+.ai-text { white-space: pre-wrap; line-height: 1.6; font-size: 14px; margin-top: 8px; }
+@media (max-width: 700px) { .bar-wide .lbl { width: 120px; } }
