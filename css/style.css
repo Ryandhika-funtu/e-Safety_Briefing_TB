@@ -84,6 +84,10 @@ a { color: var(--blue); }
 .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .grid-2-1 { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
 .grid-2 > .section-card, .grid-2-1 > .section-card { margin-bottom: 0; }
+.grid-2-1.stack { grid-template-columns: minmax(0, 1fr); }
+.poster-wrap > div { min-width: 0; }
+.poster-wrap .kv { grid-template-columns: 150px minmax(0, 1fr); }
+.poster-wrap .kv dd { overflow-wrap: anywhere; word-break: normal; }
 
 /* ---------- tombol ---------- */
 button { font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1.2; height: 38px; padding: 0 16px; margin: 0; background: var(--navy); color: #fff; border: 1px solid var(--navy); border-radius: 10px; cursor: pointer; transition: background .15s, opacity .15s, border-color .15s; display: inline-flex; align-items: center; gap: 7px; justify-content: center; white-space: nowrap; }
