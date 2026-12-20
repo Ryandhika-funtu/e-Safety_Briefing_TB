@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>e-Safety Briefing TB</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="is-login">
+
+  <!-- LOGIN -->
+  <div id="loginPage" class="card">
+    <div class="logoBox">
+      <img id="loginLogo" class="login-logo" alt="GMF AeroAsia" referrerpolicy="no-referrer">
+      <h1 class="logoTitle">e-Safety Briefing TB</h1>
+      <div class="logoSub">Safety Briefing Sheet &middot; Base Maintenance TB</div>
+    </div>
+    <div id="loginError" class="form-error hidden"></div>
+    <div class="field"><input id="loginUser" type="text" placeholder="Username" autocomplete="username"></div>
+    <div class="field passwordBox">
+      <input id="loginPass" type="password" placeholder="Password" autocomplete="current-password">
+      <button type="button" class="eye" id="loginEye">Lihat</button>
+    </div>
+    <button id="loginBtn" class="btn-accent btn-wide">Masuk</button>
+    <div class="copyright-text">GMF AeroAsia &middot; Base Maintenance TB</div>
+  </div>
+
+  <!-- APLIKASI -->
+  <div id="appShell" class="app-shell hidden">
+    <aside class="app-sidebar">
+      <div class="sidebar-brand">
+        <img id="sideLogo" alt="GMF AeroAsia" referrerpolicy="no-referrer">
+        <div>
+          <div class="sidebar-title">e-Safety Briefing TB</div>
+          <div class="sidebar-subtitle">Safety Briefing Sheet</div>
+        </div>
+      </div>
+      <nav class="sidebar-nav" id="sideNav"></nav>
+      <div class="sidebar-footer">
+        <button class="nav-btn" data-view="profil" id="navProfil"></button>
+        <button class="nav-btn nav-btn-logout" id="navLogout"></button>
+      </div>
+    </aside>
+    <div class="app-main">
+      <header class="app-topbar">
+        <div>
+          <div class="app-brand-title" id="pageTitle">Dashboard</div>
+          <div class="app-brand-sub" id="pageSub"></div>
+        </div>
+        <div class="app-actions">
+          <span class="badge" id="userBadge"></span>
+        </div>
+      </header>
+      <div id="simBanner" class="sim-banner hidden">MODE SIMULASI: pengiriman WhatsApp via Fonnte dinonaktifkan. Poster dan caption tetap dibuat dan dicatat.</div>
+      <main class="app-content" id="content"></main>
+    </div>
+  </div>
+
+  <div id="modalRoot"></div>
+  <div id="toastRoot"></div>
+  <div id="loadingOverlay" class="hidden"><div class="loading-box"><span class="spinner"></span><div id="loadingText">Memproses...</div></div></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
