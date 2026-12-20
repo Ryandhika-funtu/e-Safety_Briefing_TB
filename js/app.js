@@ -46,7 +46,11 @@
     var ov = document.createElement('div');
     ov.className = 'modal-overlay';
     ov.innerHTML = '<div class="modal-box ' + (size || '') + '">' + inner + '</div>';
+    var rm = Element.prototype.remove;
+    ov.remove = function () { rm.call(ov); if (!document.querySelector('.modal-overlay')) document.documentElement.classList.remove('modal-open'); };
     ov.addEventListener('mousedown', function (e) { if (e.target === ov) ov.remove(); });
+    ov.addEventListener('wheel', function (e) { if (e.target === ov) e.preventDefault(); }, { passive: false });
+    document.documentElement.classList.add('modal-open');
     $('#modalRoot').appendChild(ov);
     $$('[data-close]', ov).forEach(function (b) { b.onclick = function () { ov.remove(); }; });
     ov.close = function () { ov.remove(); };
@@ -422,7 +426,7 @@
     var canApprove = ed && ['Draft', 'Menunggu Approval', 'Ditolak', 'Gagal Kirim'].indexOf(g.status) >= 0;
     var sim = S.pref.fonnteMode !== 'LIVE';
     return '<div class="poster-wrap"><div>' + (g.image ? '<img class="poster-img" src="' + g.image + '" alt="Poster">' : '<div class="poster-empty">Belum ada gambar poster</div>') + '</div><div>' +
-      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">' + stBadge(g.status) + '<span class="badge">' + esc(g.nomor) + '</span><span class="badge">' + esc(g.tanggal) + '</span><span class="badge badge-info">Gambar: ' + esc(g.gambarSumber || '-') + '</span></div>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">' + stBadge(g.status) + '<span class="badge">' + esc(g.nomor) + '</span><span class="badge">Poster untuk ' + esc(g.tanggal) + '</span><span class="badge">Dibuat ' + esc(g.dibuatPada || '-') + '</span><span class="badge badge-info">Gambar: ' + esc(g.gambarSumber || '-') + '</span></div>' +
       '<h3 style="color:var(--navy);margin-bottom:8px">' + esc(g.judul) + '</h3>' +
       '<dl class="kv"><dt>Sumber</dt><dd>' + esc(g.noSbs || '-') + '</dd><dt>Terkait lintas tahun</dt><dd>' + esc(g.terkait || '-') + '</dd><dt>Dibuat oleh</dt><dd>' + esc(g.dibuat || '-') + '</dd><dt>Disetujui oleh</dt><dd>' + esc(g.disetujui || '-') + '</dd>' +
       (g.waktuKirim ? '<dt>Waktu kirim</dt><dd>' + esc(g.waktuKirim) + '</dd>' : '') + (g.catatan ? '<dt>Catatan</dt><dd>' + esc(g.catatan) + '</dd>' : '') + '</dl>' +
@@ -574,8 +578,8 @@
           }).join('') + '</div>' : '<div class="table-empty">Belum ada poster</div>';
           loadThumbs(list);
         } else {
-          $('#rwView').innerHTML = '<div class="table-container"><table><thead><tr><th>Tanggal</th><th>Nomor</th><th>Judul</th><th>Sumber</th><th>Desain</th><th>Gambar</th><th>Status</th><th>Terkirim</th></tr></thead><tbody>' + (list.length ? list.map(function (r) {
-            return '<tr class="clickable" data-open="' + esc(r.id) + '"><td class="nw">' + esc(r.tanggal) + '</td><td class="nw cell-main">' + esc(r.nomor) + '</td><td>' + esc(r.judul) + '</td><td>' + esc(r.noSbs) + '</td><td>' + esc(r.template) + '</td><td>' + esc(r.gambarSumber || '-') + '</td><td>' + stBadge(r.status) + '</td><td class="nw">' + esc(r.waktuKirim || '-') + '</td></tr>';
+          $('#rwView').innerHTML = '<div class="table-container"><table><thead><tr><th>Untuk tanggal</th><th>Dibuat</th><th>Nomor</th><th>Judul</th><th>Sumber</th><th>Desain</th><th>Gambar</th><th>Status</th><th>Terkirim</th></tr></thead><tbody>' + (list.length ? list.map(function (r) {
+            return '<tr class="clickable" data-open="' + esc(r.id) + '"><td class="nw">' + esc(r.tanggal) + '</td><td class="nw">' + esc(r.dibuatPada || '-') + '</td><td class="nw cell-main">' + esc(r.nomor) + '</td><td>' + esc(r.judul) + '</td><td>' + esc(r.noSbs) + '</td><td>' + esc(r.template) + '</td><td>' + esc(r.gambarSumber || '-') + '</td><td>' + stBadge(r.status) + '</td><td class="nw">' + esc(r.waktuKirim || '-') + '</td></tr>';
           }).join('') : '<tr><td colspan="8" class="table-empty">Belum ada poster</td></tr>') + '</tbody></table></div>';
         }
       }
@@ -598,6 +602,15 @@
     GMAIL_INTAKE: { OFF: 'Nonaktif', ON: 'Aktif' }
   };
   var DAYS = [[1, 'Sen'], [2, 'Sel'], [3, 'Rab'], [4, 'Kam'], [5, 'Jum'], [6, 'Sab'], [0, 'Min']];
+  var FONTS = ['Montserrat', 'Roboto', 'Poppins', 'Open Sans', 'Lato', 'Nunito', 'Inter', 'Raleway', 'Source Sans 3', 'Oswald', 'Merriweather', 'Playfair Display', 'Work Sans', 'Barlow', 'Rubik', 'Quicksand', 'Noto Sans', 'Ubuntu', 'Mulish', 'PT Sans', 'Arimo'];
+  var FONT_SAMPLE = 'Correct Hydraulic Line Installation 0123';
+  function fontField(d) {
+    var cur = d.value || (d.key === 'FONT_JUDUL' ? 'Montserrat' : 'Roboto'), bold = d.key === 'FONT_JUDUL' ? 700 : 400;
+    return '<div class="fontpick" data-fontpick data-bold="' + bold + '"><input type="hidden" data-key="' + d.key + '" value="' + esc(cur) + '">' +
+      '<button type="button" class="fp-btn" data-fp-toggle><span class="fp-name" style="font-family:\'' + esc(cur) + '\';font-weight:' + bold + '">' + esc(cur) + '</span><span class="fp-caret">&#9662;</span></button>' +
+      '<div class="fp-list hidden">' + FONTS.map(function (f) { return '<div class="fp-item ' + (f === cur ? 'on' : '') + '" data-font="' + esc(f) + '"><span class="fp-n">' + esc(f) + '</span><span class="fp-s" style="font-family:\'' + esc(f) + '\';font-weight:' + bold + '">' + FONT_SAMPLE + '</span></div>'; }).join('') + '</div>' +
+      '<div class="fp-prev" style="font-family:\'' + esc(cur) + '\';font-weight:' + bold + '">' + FONT_SAMPLE + '</div></div>';
+  }
   function fieldHTML(d) {
     var dis = d.ro ? 'disabled' : '', h = '<div class="fg c6"><label>' + esc(d.label) + '</label>';
     if (d.key === 'HARI_KIRIM') {
@@ -608,6 +621,8 @@
         var lock = d.key === 'FONNTE_MODE' && o === 'LIVE' && !d.livePossible;
         return '<option value="' + o + '" ' + (o === d.value ? 'selected' : '') + ' ' + (lock ? 'disabled' : '') + '>' + esc((OPT_LABEL[d.key] || {})[o] || o) + (lock ? ' (terkunci)' : '') + '</option>';
       }).join('') + '</select>';
+    } else if (d.type === 'font') {
+      h += fontField(d);
     } else if (d.type === 'time') {
       h += '<input type="time" data-key="' + d.key + '" value="' + esc(d.value) + '" ' + dis + '>';
     } else if (d.secret) {
@@ -630,6 +645,22 @@
   }
   function bindSettings(el, extraHandlers) {
     el.onclick = function (e) {
+      var fp = e.target.closest('[data-fontpick]');
+      if (fp) {
+        var list = $('.fp-list', fp);
+        if (e.target.closest('[data-fp-toggle]')) { $$('.fp-list', el).forEach(function (l) { if (l !== list) l.classList.add('hidden'); }); list.classList.toggle('hidden'); return; }
+        var it = e.target.closest('[data-font]');
+        if (it) {
+          var f = it.dataset.font, bd = fp.dataset.bold;
+          $('input', fp).value = f;
+          $('.fp-name', fp).textContent = f; $('.fp-name', fp).style.fontFamily = "'" + f + "'";
+          $('.fp-prev', fp).style.fontFamily = "'" + f + "'";
+          $$('.fp-item', fp).forEach(function (x) { x.classList.toggle('on', x === it); });
+          list.classList.add('hidden');
+        }
+        return;
+      }
+      $$('.fp-list', el).forEach(function (l) { l.classList.add('hidden'); });
       var b = e.target.closest('[data-act]'); if (!b) return;
       if (b.dataset.act === 'save') {
         var card = b.closest('[data-group]'); spin(b, true);
