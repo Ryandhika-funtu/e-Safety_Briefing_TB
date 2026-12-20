@@ -99,7 +99,7 @@
 
   /* ---------------- login ---------------- */
   function initLogin() {
-    var li = $('#loginLogo'); li.src = logoUrl(CFG.LOGO_PUTIH_ID); li.onerror = function () { li.style.display = 'none'; };
+    var li = $('#loginLogo'); li.src = logoUrl(CFG.LOGO_BIRU_ID); li.onerror = function () { li.style.display = 'none'; };
     $('#loginEye').onclick = function () { var p = $('#loginPass'); p.type = p.type === 'password' ? 'text' : 'password'; this.textContent = p.type === 'password' ? 'Lihat' : 'Sembunyi'; };
     $('#loginPass').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
     $('#loginUser').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('#loginPass').focus(); });
@@ -160,7 +160,7 @@
     $('#loginPage').classList.add('hidden');
     $('#appShell').classList.remove('hidden');
     document.body.classList.remove('is-login');
-    var sl = $('#sideLogo'); sl.src = logoUrl(CFG.LOGO_BIRU_ID); sl.onerror = function () { sl.style.display = 'none'; };
+    var sl = $('#sideLogo'); sl.src = logoUrl(CFG.LOGO_PUTIH_ID); sl.onerror = function () { sl.style.display = 'none'; };
     $('#userBadge').textContent = S.user.nama + ' (' + S.user.role + ')';
     buildNav();
     var v = (location.hash || '').replace('#', '');
