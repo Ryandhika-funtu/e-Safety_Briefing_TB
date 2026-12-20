@@ -538,24 +538,51 @@
   /* =====================================================================
      RIWAYAT
      ===================================================================== */
+  var THUMBS = {};
   function viewRiwayat(el) {
     return Promise.all([api('gen.list'), ensureTpls()]).then(function (res) {
       var rows = res[0], f = S.f.riwayat;
+      if (!f.mode) f.mode = 'tabel';
       var sts = {}; rows.forEach(function (r) { sts[r.status] = 1; });
-      el.innerHTML = '<div class="section-card"><div class="section-toolbar"><div class="section-title">' + ic('history') + ' Riwayat poster <span class="badge" id="rwCount"></span></div></div>' +
+      el.innerHTML = '<div class="section-card"><div class="section-toolbar"><div class="section-title">' + ic('history') + ' Riwayat poster <span class="badge" id="rwCount"></span></div>' +
+        '<div class="seg" id="rwMode"><button data-m="tabel">Tabel</button><button data-m="galeri">Galeri gambar</button></div></div>' +
         '<div class="filter-bar"><input class="search" id="rQ" placeholder="Cari judul, nomor, sumber..." value="' + esc(f.q) + '"><select id="rS"><option value="">Semua status</option>' + Object.keys(sts).map(function (s) { return '<option ' + (f.status === s ? 'selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select></div>' +
-        '<div class="table-container"><table><thead><tr><th>Tanggal</th><th>Nomor</th><th>Judul</th><th>Sumber</th><th>Desain</th><th>Status</th><th>Terkirim</th></tr></thead><tbody id="rwBody"></tbody></table></div></div>';
+        '<div id="rwView"></div></div>';
+      function loadThumbs(list) {
+        var need = list.filter(function (r) { return r.fileId && !(r.id in THUMBS); }).map(function (r) { return r.id; });
+        function paint() { $$('[data-th]').forEach(function (d) { var u = THUMBS[d.dataset.th]; if (u) d.innerHTML = '<img alt="Poster" src="' + u + '">'; else if (d.dataset.th in THUMBS) d.innerHTML = '<span class="faint">Tanpa pratinjau</span>'; }); }
+        paint();
+        var chain = Promise.resolve();
+        for (var i = 0; i < need.length; i += 6) (function (chunk) {
+          chain = chain.then(function () {
+            if (S.view !== 'riwayat' || f.mode !== 'galeri') return;
+            return api('gen.thumbs', { ids: chunk.slice(0, 6) }).then(function (r) {
+              chunk.forEach(function (id) { THUMBS[id] = r[id] || ''; });
+              paint();
+            }).catch(function () { chunk.forEach(function (id) { THUMBS[id] = ''; }); paint(); });
+          });
+        })(need.slice(i, i + 6));
+      }
       function draw() {
         var q = f.q.toLowerCase();
         var list = rows.filter(function (r) { return (!f.status || r.status === f.status) && (!q || (r.judul + ' ' + r.nomor + ' ' + r.noSbs).toLowerCase().indexOf(q) >= 0); });
         $('#rwCount').textContent = list.length + ' poster';
-        $('#rwBody').innerHTML = list.length ? list.map(function (r) {
-          return '<tr class="clickable" data-open="' + esc(r.id) + '"><td class="nw">' + esc(r.tanggal) + '</td><td class="nw cell-main">' + esc(r.nomor) + '</td><td>' + esc(r.judul) + '</td><td>' + esc(r.noSbs) + '</td><td>' + esc(r.template) + '</td><td>' + stBadge(r.status) + '</td><td class="nw">' + esc(r.waktuKirim || '-') + '</td></tr>';
-        }).join('') : '<tr><td colspan="7" class="table-empty">Belum ada poster</td></tr>';
+        $$('#rwMode button').forEach(function (b) { b.classList.toggle('on', b.dataset.m === f.mode); });
+        if (f.mode === 'galeri') {
+          $('#rwView').innerHTML = list.length ? '<div class="gal">' + list.map(function (r) {
+            return '<div class="gal-item" data-open="' + esc(r.id) + '"><div class="gal-img" data-th="' + esc(r.id) + '">' + (r.fileId ? '<span class="spinner dark"></span>' : '<span class="faint">Belum ada gambar</span>') + '</div><div class="gal-meta"><div class="cell-main gal-title">' + esc(r.judul) + '</div><div class="cell-sub">' + esc(r.nomor) + ' &middot; ' + esc(r.tanggal) + '</div><div class="gal-badges">' + stBadge(r.status) + '<span class="badge">' + esc(r.template) + '</span>' + (r.gambarSumber ? '<span class="badge badge-info">' + esc(r.gambarSumber) + '</span>' : '') + '</div></div></div>';
+          }).join('') + '</div>' : '<div class="table-empty">Belum ada poster</div>';
+          loadThumbs(list);
+        } else {
+          $('#rwView').innerHTML = '<div class="table-container"><table><thead><tr><th>Tanggal</th><th>Nomor</th><th>Judul</th><th>Sumber</th><th>Desain</th><th>Gambar</th><th>Status</th><th>Terkirim</th></tr></thead><tbody>' + (list.length ? list.map(function (r) {
+            return '<tr class="clickable" data-open="' + esc(r.id) + '"><td class="nw">' + esc(r.tanggal) + '</td><td class="nw cell-main">' + esc(r.nomor) + '</td><td>' + esc(r.judul) + '</td><td>' + esc(r.noSbs) + '</td><td>' + esc(r.template) + '</td><td>' + esc(r.gambarSumber || '-') + '</td><td>' + stBadge(r.status) + '</td><td class="nw">' + esc(r.waktuKirim || '-') + '</td></tr>';
+          }).join('') : '<tr><td colspan="8" class="table-empty">Belum ada poster</td></tr>') + '</tbody></table></div>';
+        }
       }
       draw();
       $('#rQ').oninput = function () { f.q = this.value; draw(); };
       $('#rS').onchange = function () { f.status = this.value; draw(); };
+      $('#rwMode').onclick = function (e) { var b = e.target.closest('button'); if (b) { f.mode = b.dataset.m; draw(); } };
       el.onclick = function (e) { var r = e.target.closest('[data-open]'); if (r) openGen(r.dataset.open); };
     });
   }
