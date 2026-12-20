@@ -243,3 +243,20 @@ tr.clickable { cursor: pointer; }
   .tpl-pick { grid-template-columns: 1fr; }
   .kv { grid-template-columns: 1fr; gap: 2px 0; } .kv dt { margin-top: 8px; }
 }
+
+/* kunci scroll halaman saat popup terbuka */
+html.modal-open, html.modal-open body { overflow: hidden; }
+.modal-overlay { overflow-y: auto; overscroll-behavior: contain; }
+.modal-box { overscroll-behavior: contain; }
+#loadingOverlay { overscroll-behavior: contain; touch-action: none; }
+/* pemilih font dengan pratinjau */
+.fontpick { position: relative; }
+.fp-btn { width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background: #fff; border: 1px solid var(--line-2); border-radius: 8px; cursor: pointer; font-size: 16px; color: var(--navy); }
+.fp-caret { color: var(--muted); }
+.fp-list { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% - 38px); margin-top: 44px; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; background: #fff; border: 1px solid var(--line-2); border-radius: 8px; box-shadow: var(--shadow-2); }
+.fp-list.hidden { display: none; }
+.fp-item { padding: 9px 12px; cursor: pointer; border-bottom: 1px solid var(--line); }
+.fp-item:hover, .fp-item.on { background: #eaf3fc; }
+.fp-n { display: block; font: 600 11px/1.2 Inter, sans-serif; color: var(--muted); margin-bottom: 3px; }
+.fp-s { display: block; font-size: 17px; color: var(--navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fp-prev { margin-top: 8px; padding: 12px; background: #f4f8fc; border: 1px dashed var(--line-2); border-radius: 8px; font-size: 20px; color: var(--navy); }
