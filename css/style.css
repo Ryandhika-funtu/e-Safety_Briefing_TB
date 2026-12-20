@@ -192,6 +192,17 @@ tr.clickable { cursor: pointer; }
 .note.warn { background: var(--amber-soft); border-color: #f1d6a3; border-left-color: #d97706; color: #7a3d08; }
 .pre { white-space: pre-wrap; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 12.5px; line-height: 1.55; }
 
+/* ---------- galeri riwayat ---------- */
+.gal { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 18px; }
+.gal-item { background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; cursor: pointer; transition: box-shadow .15s, border-color .15s, transform .15s; display: flex; flex-direction: column; }
+.gal-item:hover { border-color: var(--accent); box-shadow: var(--shadow-2); transform: translateY(-2px); }
+.gal-img { aspect-ratio: 210 / 297; background: #f3f6fa; display: flex; align-items: center; justify-content: center; font-size: 12px; text-align: center; padding: 6px; }
+.gal-img img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.gal-meta { padding: 10px 12px 12px; border-top: 1px solid var(--line); }
+.gal-title { font-size: 12.5px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.gal-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.gal-badges .badge { font-size: 10.5px; padding: 0 8px; }
+
 /* ---------- modal, toast, loading ---------- */
 .modal-overlay { position: fixed; inset: 0; background: rgba(0, 20, 38, .55); backdrop-filter: blur(2px); display: flex; align-items: center; justify-content: center; z-index: 10000; animation: fade .15s; padding: 16px; }
 .modal-box { background: #fff; padding: 26px 28px; border-radius: 16px; width: 100%; max-width: 480px; box-shadow: var(--shadow-2); max-height: 92vh; overflow-y: auto; }
