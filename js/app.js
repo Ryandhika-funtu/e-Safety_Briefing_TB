@@ -500,7 +500,7 @@
       var tpls = res[2];
       var pre = S.posterPre || {}; S.posterPre = null;
       var src = pre.tipe || 'AUTO', tpl = S.pref.defaultTpl || 'T1';
-      el.innerHTML = '<div class="grid-2-1"><div class="section-card"><div class="section-title">' + ic('poster') + ' Pengaturan poster</div><div class="form-grid mt">' +
+      el.innerHTML = '<div class="grid-2-1 stack"><div class="section-card"><div class="section-title">' + ic('poster') + ' Pengaturan poster</div><div class="form-grid mt">' +
         '<div class="fg"><label>Sumber konten</label><div class="seg" id="srcSeg"><button data-s="AUTO">Otomatis</button><button data-s="SBS">Pilih SBS</button><button data-s="TOPIK">Pilih topik custom</button></div><div class="help" id="srcHelp"></div></div>' +
         '<div class="fg hidden" id="gSbs"><label>SBS sumber</label><select id="selSbs">' + sbs.map(function (s) { return '<option value="' + esc(s.id) + '" ' + (pre.refId === s.id ? 'selected' : '') + '>' + esc((s.no || '-') + ' (' + s.tahun + ') ' + s.judul) + '</option>'; }).join('') + '</select></div>' +
         '<div class="fg hidden" id="gTopik"><label>Topik custom</label><select id="selTopik">' + topik.map(function (t) { return '<option value="' + esc(t.id) + '" ' + (pre.refId === t.id ? 'selected' : '') + '>' + esc(t.judul + ' [' + t.status + ']') + '</option>'; }).join('') + '</select></div>' +
