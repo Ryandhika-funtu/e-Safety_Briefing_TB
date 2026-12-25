@@ -131,16 +131,16 @@
     analytic: ['Analytic', 'Topik, jenis kejadian, tipe pesawat, dan kejadian berulang'],
     topik: ['Topik Custom', 'Tema safety baru yang ingin diangkat'],
     poster: ['Buat Poster', 'Susun Daily Safety Sheet A4 dari database atau topik'],
-    riwayat: ['Riwayat dan Approval', 'Daftar poster, persetujuan, dan pengiriman'],
-    fonnte: ['WhatsApp dan Jadwal', 'Koneksi Fonnte dan jadwal otomatis'],
-    pengaturan: ['Pengaturan', 'Gemini, penyimpanan, poster, dan ingest'],
+    riwayat: ['Semua Poster', 'Daftar poster, persetujuan, dan pengiriman'],
+    fonnte: ['WhatsApp', 'Tujuan kiriman dan riwayat pengiriman'],
+    pengaturan: ['Pengaturan', 'Tampilan poster dan pengaturan lanjutan'],
     users: ['Kelola User', 'Akun dan hak akses'],
     log: ['Log Aktivitas', 'Jejak aksi pengguna dan sistem'],
     profil: ['Profil', 'Akun dan password Anda']
   };
   function buildNav() {
     var utama = [['kalender', 'Jadwal Poster', 'history'], ['poster', 'Buat Poster', 'poster'], ['riwayat', 'Semua Poster', 'db']];
-    var lain = [['dashboard', 'Ringkasan', 'home', 'viewer'], ['sbs', 'Database SBS', 'db', 'viewer'], ['ingest', 'Upload SBS', 'upload', 'editor'], ['analytic', 'Analytic', 'chart', 'viewer'], ['topik', 'Topik Custom', 'star', 'viewer'], ['fonnte', 'Pengaturan WhatsApp', 'wa', 'viewer'], ['pengaturan', 'Pengaturan', 'cog', 'admin'], ['users', 'Kelola User', 'users', 'admin'], ['log', 'Log Aktivitas', 'log', 'admin']];
+    var lain = [['dashboard', 'Ringkasan', 'home', 'viewer'], ['sbs', 'Database SBS', 'db', 'viewer'], ['ingest', 'Upload SBS', 'upload', 'editor'], ['analytic', 'Analytic', 'chart', 'viewer'], ['topik', 'Topik Custom', 'star', 'viewer'], ['fonnte', 'WhatsApp', 'wa', 'viewer'], ['pengaturan', 'Pengaturan', 'cog', 'admin'], ['users', 'Kelola User', 'users', 'admin'], ['log', 'Log Aktivitas', 'log', 'admin']];
     var tombol = function (it) { return '<button class="nav-btn" data-view="' + it[0] + '">' + ic(it[2]) + '<span>' + it[1] + '</span></button>'; };
     var h = utama.filter(function (it) { return it[0] !== 'poster' || can('editor'); }).map(tombol).join('') +
       '<details class="nav-lain"><summary>Menu lainnya</summary>' + lain.filter(function (it) { return can(it[3]); }).map(tombol).join('') + '</details>';
@@ -165,6 +165,10 @@
     $$('.nav-btn').forEach(function (b) { b.classList.toggle('active', b.dataset.view === view); });
     $('#pageTitle').textContent = TITLES[view][0];
     $('#pageSub').textContent = TITLES[view][1];
+    var hero = $('#pageHero');
+    if (hero) hero.classList.toggle('hidden', view === 'kalender');
+    if (hero) hero.innerHTML = '<h2>' + esc(TITLES[view][0]) + '</h2><p>' + esc(TITLES[view][1]) + '</p>';
+    $('#appShell').setAttribute('data-halaman', view);
     var el = $('#content');
     el.innerHTML = '<div class="section-card"><span class="spinner dark"></span> Memuat...</div>';
     el.onclick = null;
@@ -631,10 +635,10 @@
   function viewRiwayat(el) {
     return Promise.all([api('gen.list'), ensureTpls()]).then(function (res) {
       var rows = res[0], f = S.f.riwayat;
-      if (!f.mode) f.mode = 'tabel';
+      if (!f.mode) f.mode = 'galeri';
       var sts = {}; rows.forEach(function (r) { sts[r.status] = 1; });
       el.innerHTML = '<div class="section-card"><div class="section-toolbar"><div class="section-title">' + ic('history') + ' Riwayat poster <span class="badge" id="rwCount"></span></div>' +
-        '<div class="seg" id="rwMode"><button data-m="tabel">Tabel</button><button data-m="galeri">Galeri gambar</button></div></div>' +
+        '<div class="seg" id="rwMode"><button data-m="galeri">Galeri</button><button data-m="tabel">Tabel</button></div></div>' +
         '<div class="filter-bar"><input class="search" id="rQ" placeholder="Cari judul, nomor, sumber..." value="' + esc(f.q) + '"><select id="rS"><option value="">Semua status</option>' + Object.keys(sts).map(function (s) { return '<option ' + (f.status === s ? 'selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select></div>' +
         '<div id="rwView"></div></div>';
       function loadThumbs(list) {
@@ -758,11 +762,14 @@
   }
   function viewPengaturan(el) {
     return api('settings.get').then(function (defs) {
-      el.innerHTML = '<div class="note">Nilai rahasia (API key, token) disimpan di Script Properties dan tidak pernah ditampilkan kembali. Kolom rahasia yang dikosongkan berarti tidak diubah.</div>' +
-        '<div class="section-card"><div class="section-title">Alat uji</div><div style="display:flex;gap:8px;flex-wrap:wrap" class="mt"><button class="btn-ghost" data-act="tg">Uji koneksi Gemini</button><button class="btn-ghost" data-act="models">Daftar model tersedia</button><button class="btn-ghost" data-act="trender">Uji render poster A4</button></div></div>' +
-        settingsCard(defs, 'AI Gemini', 'AI Gemini') + settingsCard(defs, 'Penyimpanan', 'Penyimpanan dan logo') + settingsCard(defs, 'Poster', 'Poster') + settingsCard(defs, 'Ingest', 'Ingest dari SharePoint');
-      bindSettings(el, {
-        tg: function (b) { spin(b, true); api('settings.testGemini').then(function (r) { toast('Gemini OK: model ' + r.model + ' menjawab "' + r.jawaban.trim() + '" dalam ' + r.ms + ' ms'); }).catch(function (e) { toast(e.message, 'err'); }).then(function () { spin(b, false); }); },
+      /* kunci yang sudah tersimpan tidak perlu ditampilkan lagi */
+      var tampil = defs.filter(function (d) { return !(d.secret && d.isSet); });
+      var kartu = function (g, t) { return tampil.some(function (d) { return d.group === g; }) ? settingsCard(tampil, g, t) : ''; };
+      el.innerHTML = kartu('Poster', 'Tampilan poster') +
+        '<details class="lanjutan"><summary>Pengaturan lanjutan <small>AI, penyimpanan, SharePoint, alat uji</small></summary>' +
+        kartu('AI Gemini', 'AI Gemini') + kartu('Penyimpanan', 'Penyimpanan dan logo') + kartu('Ingest', 'Ingest dari SharePoint') +
+        '<div class="section-card"><div class="section-title">Alat uji</div><div style="display:flex;gap:8px;flex-wrap:wrap" class="mt"><button class="btn-ghost" data-act="tg">Uji koneksi Gemini</button><button class="btn-ghost" data-act="models">Daftar model tersedia</button><button class="btn-ghost" data-act="trender">Uji render poster A4</button></div></div></details>';
+      bindSettings(el, {        tg: function (b) { spin(b, true); api('settings.testGemini').then(function (r) { toast('Gemini OK: model ' + r.model + ' menjawab "' + r.jawaban.trim() + '" dalam ' + r.ms + ' ms'); }).catch(function (e) { toast(e.message, 'err'); }).then(function () { spin(b, false); }); },
         models: function () {
           busy('Membaca daftar model...', api('settings.models')).then(function (ms) {
             var ov = openModal('<div class="modal-head"><h3>Model Gemini tersedia</h3><button class="btn-x" data-close>&times;</button></div><div class="table-container"><table><thead><tr><th>Model</th><th>Metode</th><th></th></tr></thead><tbody>' + ms.map(function (m) { return '<tr><td class="cell-main">' + esc(m.nama) + '</td><td class="cell-sub">' + esc(m.metode) + '</td><td><button class="btn-ghost btn-sm" data-use="' + esc(m.nama) + '" data-t="text">Pakai teks</button> <button class="btn-ghost btn-sm" data-use="' + esc(m.nama) + '" data-t="image">Pakai gambar</button></td></tr>'; }).join('') + '</tbody></table></div><p class="section-hint">Tombol hanya mengisi kolom. Tekan Simpan pada kartu AI Gemini untuk menerapkan.</p>', 'lg');
@@ -783,21 +790,21 @@
      ===================================================================== */
   function viewFonnte(el) {
     var admin = can('admin');
-    return Promise.all([api('dashboard'), api('gen.list'), admin ? api('settings.get') : Promise.resolve(null), api('jadwal.get')]).then(function (res) {
-      var d = res[0], gens = res[1], defs = res[2], jad = res[3];
+    return Promise.all([api('dashboard'), api('gen.list'), admin ? api('settings.get') : Promise.resolve(null), api('jadwal.get'), api('kal.data')]).then(function (res) {
+      var d = res[0], gens = res[1], defs = res[2], lama = res[3], kal = res[4];
       S.pref = d.pengaturan; refreshSim();
       var sent = gens.filter(function (g) { return g.waktuKirim; }).slice(0, 25);
-      var sum = '<div class="section-card"><div class="section-title">' + ic('wa') + ' Status</div><dl class="kv mt"><dt>Mode kirim</dt><dd><span class="badge badge-sim">SIMULASI</span> Kirim nyata terkunci pada fase ini.</dd><dt>Persetujuan</dt><dd>' + (d.pengaturan.approval === 'wajib' ? 'Wajib approve' : 'Otomatis') + '</dd><dt>Jadwal</dt><dd>Buat ' + esc(d.pengaturan.jamGenerate) + ', kirim ' + esc(d.pengaturan.jamKirim) + ', hari ' + esc(d.pengaturan.hari) + '</dd><dt>Pemicu otomatis</dt><dd>' + (jad.aktif ? '<span class="badge badge-ok">Aktif</span>' : '<span class="badge badge-warn">Nonaktif</span>') + (admin ? ' <button class="btn-ghost btn-sm" data-act="trig" data-on="' + (jad.aktif ? '0' : '1') + '">' + (jad.aktif ? 'Matikan' : 'Aktifkan') + '</button>' : '') + '</dd></dl></div>';
+      var status = '<div class="status-grid">' +
+        '<div class="status-ubin"><small>Mode kirim</small><b>' + (kal.live ? 'Kirim nyata' : 'Simulasi') + '</b><span>' + (kal.live ? 'Pesan sampai ke WhatsApp' : 'Belum ada pesan yang dikirim') + '</span></div>' +
+        '<div class="status-ubin"><small>Kirim otomatis 06.00 sampai 07.00</small><b>' + (kal.aktif ? 'Aktif' : 'Mati') + '</b><button class="btn-ghost btn-sm" data-act="kal">Atur di Jadwal Poster</button></div></div>' +
+        (lama.aktif ? '<div class="note warn">Jadwal otomatis versi lama masih aktif. ' + (admin ? '<button class="btn-ghost btn-sm" data-act="lama">Matikan jadwal lama</button>' : 'Minta admin mematikannya.') + '</div>' : '');
+      var tujuan = admin ? settingsCard(defs.filter(function (x) { return x.key === 'FONNTE_TARGET' || x.key === 'FONNTE_MODE'; }), 'Fonnte', 'Tujuan pengiriman', '<div style="margin-bottom:14px"><button class="btn-ghost btn-sm" data-act="tf">Uji koneksi</button></div>') : '';
       var logTbl = '<div class="section-card"><div class="section-title">Riwayat pengiriman</div><div class="table-container mt"><table><thead><tr><th>Waktu</th><th>Nomor</th><th>Judul</th><th>Status</th><th>Catatan</th></tr></thead><tbody>' +
         (sent.length ? sent.map(function (g) { return '<tr><td class="nw">' + esc(g.waktuKirim) + '</td><td class="nw">' + esc(g.nomor) + '</td><td>' + esc(g.judul) + '</td><td>' + stBadge(g.status) + '</td><td class="cell-sub">' + esc(String(g.catatan).slice(0, 160)) + '</td></tr>'; }).join('') : '<tr><td colspan="5" class="table-empty">Belum ada pengiriman</td></tr>') + '</tbody></table></div></div>';
-      var forms = '';
-      if (admin) {
-        forms = settingsCard(defs, 'Fonnte', 'Koneksi Fonnte', '<div class="note">Fase simulasi: semua kolom bisa diisi dan disimpan, tetapi mode LIVE terkunci. Tombol uji hanya menampilkan apa yang akan dikirim.</div><div style="margin-bottom:12px"><button class="btn-ghost btn-sm" data-act="tf">Uji koneksi (simulasi)</button></div>') +
-          settingsCard(defs, 'Jadwal', 'Jadwal otomatis');
-      }
-      el.innerHTML = sum + forms + logTbl;
+      el.innerHTML = status + tujuan + logTbl;
       bindSettings(el, {
-        trig: function (b) { spin(b, true); api('jadwal.set', { aktif: b.dataset.on === '1' }).then(function () { toast('Jadwal diperbarui'); go('fonnte'); }).catch(function (e) { toast(e.message, 'err'); spin(b, false); }); },
+        kal: function () { go('kalender'); },
+        lama: function (b) { spin(b, true); api('jadwal.set', { aktif: false }).then(function () { toast('Jadwal lama dimatikan'); go('fonnte'); }).catch(function (e) { toast(e.message, 'err'); spin(b, false); }); },
         tf: function (b) { spin(b, true); api('settings.testFonnte').then(function (r) { toast(r.catatan, r.simulasi ? 'warn' : 'ok'); }).catch(function (e) { toast(e.message, 'err'); }).then(function () { spin(b, false); }); }
       });
     });
@@ -864,6 +871,19 @@
   /* ---------------- boot ---------------- */
   document.addEventListener('DOMContentLoaded', function () {
     initLogin();
+    (function () {
+      var shell = $('#appShell'), kecil = window.matchMedia('(max-width: 900px)');
+      try { if (localStorage.getItem('esbs_pin') === '1') shell.classList.add('pin'); } catch (e) { }
+      if ($('#btnMenu')) $('#btnMenu').onclick = function () {
+        if (kecil.matches) return shell.classList.toggle('laci');
+        var pin = shell.classList.toggle('pin');
+        try { localStorage.setItem('esbs_pin', pin ? '1' : ''); } catch (e) { }
+      };
+      var tutup = function () { shell.classList.remove('laci'); };
+      if ($('#tirai')) $('#tirai').onclick = tutup;
+      $('.app-sidebar').addEventListener('click', function (e) { if (e.target.closest('[data-view], #navLogout')) tutup(); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') tutup(); });
+    })();
     $('#sideNav').onclick = function (e) { var b = e.target.closest('[data-view]'); if (b) go(b.dataset.view); };
     $('#navProfil').onclick = function () { go('profil'); };
     $('#navLogout').onclick = function () { logout(); };
