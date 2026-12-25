@@ -124,6 +124,7 @@
 
   /* ---------------- kerangka ---------------- */
   var TITLES = {
+    kalender: ['Jadwal Poster', 'Isi satu poster per hari, periksa, lalu setujui'],
     dashboard: ['Dashboard', 'Ringkasan database dan poster harian'],
     sbs: ['Database SBS', 'Hasil ekstraksi semua Safety Briefing Sheet lintas tahun'],
     ingest: ['Upload dan Sinkron', 'Masukkan PDF baru atau pindai folder Drive'],
@@ -138,28 +139,11 @@
     profil: ['Profil', 'Akun dan password Anda']
   };
   function buildNav() {
-    var items = [
-      ['dashboard', 'Dashboard', 'home', 'viewer'],
-      ['_', 'Data', null],
-      ['sbs', 'Database SBS', 'db', 'viewer'],
-      ['ingest', 'Upload dan Sinkron', 'upload', 'editor'],
-      ['analytic', 'Analytic', 'chart', 'viewer'],
-      ['topik', 'Topik Custom', 'star', 'viewer'],
-      ['_', 'Poster', null],
-      ['poster', 'Buat Poster', 'poster', 'editor'],
-      ['riwayat', 'Riwayat dan Approval', 'history', 'viewer'],
-      ['fonnte', 'WhatsApp dan Jadwal', 'wa', 'viewer'],
-      ['_', 'Admin', null, 'admin'],
-      ['pengaturan', 'Pengaturan', 'cog', 'admin'],
-      ['users', 'Kelola User', 'users', 'admin'],
-      ['log', 'Log Aktivitas', 'log', 'admin']
-    ];
-    var h = '';
-    items.forEach(function (it) {
-      if (it[0] === '_') { if (!it[3] || can(it[3])) h += '<div class="nav-sep">' + it[1] + '</div>'; return; }
-      if (!can(it[3])) return;
-      h += '<button class="nav-btn" data-view="' + it[0] + '">' + ic(it[2]) + '<span>' + it[1] + '</span></button>';
-    });
+    var utama = [['kalender', 'Jadwal Poster', 'history'], ['poster', 'Buat Poster', 'poster'], ['riwayat', 'Semua Poster', 'db']];
+    var lain = [['dashboard', 'Ringkasan', 'home', 'viewer'], ['sbs', 'Database SBS', 'db', 'viewer'], ['ingest', 'Upload SBS', 'upload', 'editor'], ['analytic', 'Analytic', 'chart', 'viewer'], ['topik', 'Topik Custom', 'star', 'viewer'], ['fonnte', 'Pengaturan WhatsApp', 'wa', 'viewer'], ['pengaturan', 'Pengaturan', 'cog', 'admin'], ['users', 'Kelola User', 'users', 'admin'], ['log', 'Log Aktivitas', 'log', 'admin']];
+    var tombol = function (it) { return '<button class="nav-btn" data-view="' + it[0] + '">' + ic(it[2]) + '<span>' + it[1] + '</span></button>'; };
+    var h = utama.filter(function (it) { return it[0] !== 'poster' || can('editor'); }).map(tombol).join('') +
+      '<details class="nav-lain"><summary>Menu lainnya</summary>' + lain.filter(function (it) { return can(it[3]); }).map(tombol).join('') + '</details>';
     $('#sideNav').innerHTML = h;
     $('#navProfil').innerHTML = ic('user') + '<span>Profil</span>';
     $('#navLogout').innerHTML = ic('out') + '<span>Keluar</span>';
@@ -172,7 +156,7 @@
     $('#userBadge').textContent = S.user.nama + ' (' + S.user.role + ')';
     buildNav();
     var v = (location.hash || '').replace('#', '');
-    go(TITLES[v] ? v : 'dashboard');
+    go(TITLES[v] ? v : 'kalender');
   }
   function go(view, pre) {
     if (pre) S.posterPre = pre;
@@ -507,9 +491,9 @@
       '<h3 style="color:var(--navy);margin-bottom:8px">' + esc(g.judul) + '</h3>' +
       '<dl class="kv"><dt>Sumber</dt><dd>' + esc(g.noSbs || '-') + '</dd><dt>Terkait lintas tahun</dt><dd>' + esc(g.terkait || '-') + '</dd><dt>Dibuat oleh</dt><dd>' + esc(g.dibuat || '-') + '</dd><dt>Disetujui oleh</dt><dd>' + esc(g.disetujui || '-') + '</dd>' +
       (g.waktuKirim ? '<dt>Waktu kirim</dt><dd>' + esc(g.waktuKirim) + '</dd>' : '') + (g.catatan ? '<dt>Catatan</dt><dd>' + esc(g.catatan) + '</dd>' : '') + '</dl>' +
-      (can('editor') ? '<div class="mt"><div class="section-hint" style="margin-bottom:6px">Desain (ganti desain tidak memakai kuota gambar AI)</div><div style="display:flex;gap:6px;flex-wrap:wrap">' + tpls + '</div></div>' : '') +
+      (can('editor') ? '<details class="mt ubah"><summary>Ubah desain atau gambar</summary><div class="mt"><div class="section-hint" style="margin-bottom:6px">Desain (ganti desain tidak memakai kuota gambar AI)</div><div style="display:flex;gap:6px;flex-wrap:wrap">' + tpls + '</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' + (ed ? '<button class="btn-ghost btn-sm" data-act="gutama">Buat ulang gambar utama</button><button class="btn-ghost btn-sm" data-act="gunggah">Unggah gambar utama</button><select data-tipsel><option value="">Buat ulang gambar tips...</option>' + opsiTip + '</select>' : '') + '</div></div></details>' : '') +
       '<div class="mt" style="display:flex;gap:8px;flex-wrap:wrap">' +
-      (ed ? '<button class="btn-ghost btn-sm" data-act="edit">Edit teks</button><button class="btn-ghost btn-sm" data-act="gutama">Buat ulang gambar utama</button><button class="btn-ghost btn-sm" data-act="gunggah">Unggah gambar utama</button><select data-tipsel><option value="">Buat ulang gambar tips...</option>' + opsiTip + '</select>' : '') +
+      (ed ? '<button class="btn-ghost btn-sm" data-act="edit">Edit teks</button>' : '') +
       (canApprove ? '<button class="btn-ok btn-sm" data-act="approve">Setujui</button><button class="btn-outline-danger btn-sm" data-act="reject">Tolak</button>' : '') +
       (ed && g.status === 'Disetujui' ? '<button class="btn-ghost btn-sm" data-act="unapprove">Batalkan persetujuan</button>' : '') +
       (ed && g.fileId && ['Terkirim', 'Simulasi Terkirim'].indexOf(g.status) < 0 ? '<button class="btn-accent btn-sm" data-act="send">' + (sim ? 'Kirim (simulasi)' : 'Kirim ke WhatsApp') + '</button>' : '') +
@@ -587,13 +571,13 @@
       busy('Menyimpan dan merender ulang poster...', api('gen.update', payload)).then(after).catch(function (e) { toast(e.message, 'err'); });
     };
   }
-  function openGen(id) {
+  function openGen(id, sesudah) {
     ensureTpls().then(function () { return busy('Memuat poster...', api('gen.get', { id: id })); }).then(function (g) {
       var ov = openModal('<div class="modal-head"><h3>Poster ' + esc(g.nomor) + '</h3><button class="btn-x" data-close>&times;</button></div><div id="gBody"></div>', 'xl');
       var body = ov.querySelector('#gBody');
       function draw(x) { g = x; body.innerHTML = genDetailHTML(g); bindGen(body, g, draw); }
       draw(g);
-      ov.addEventListener('mousedown', function () { });
+      if (sesudah) { var tutup = ov.remove; ov.close = ov.remove = function () { tutup(); sesudah(); }; $$('[data-close]', ov).forEach(function (b) { b.onclick = ov.close; }); }
     }).catch(function (e) { toast(e.message, 'err'); });
   }
 
@@ -875,6 +859,7 @@
   }
 
   var VIEWS = { analytic: viewAnalytic, dashboard: viewDashboard, sbs: viewSbs, ingest: viewIngest, topik: viewTopik, poster: viewPoster, riwayat: viewRiwayat, fonnte: viewFonnte, pengaturan: viewPengaturan, users: viewUsers, log: viewLog, profil: viewProfil };
+  window.ESB = { api: api, busy: busy, toast: toast, openModal: openModal, confirmBox: confirmBox, esc: esc, can: can, go: go, openGen: openGen, VIEWS: VIEWS, view: function () { return S.view; } };
 
   /* ---------------- boot ---------------- */
   document.addEventListener('DOMContentLoaded', function () {
