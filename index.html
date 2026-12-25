@@ -8,7 +8,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script>try{var _s=JSON.parse(localStorage.getItem('esbs_sess')||'null');if(_s&&_s.exp>Date.now())document.documentElement.className='has-sess';}catch(e){}</script>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&family=Roboto:wght@400;700&family=Poppins:wght@400;700&family=Open+Sans:wght@400;700&family=Lato:wght@400;700&family=Nunito:wght@400;700&family=Inter:wght@400;700&family=Raleway:wght@400;700&family=Source+Sans+3:wght@400;700&family=Oswald:wght@400;700&family=Merriweather:wght@400;700&family=Playfair+Display:wght@400;700&family=Work+Sans:wght@400;700&family=Barlow:wght@400;700&family=Rubik:wght@400;700&family=Quicksand:wght@400;700&family=Noto+Sans:wght@400;700&family=Ubuntu:wght@400;700&family=Mulish:wght@400;700&family=PT+Sans:wght@400;700&family=Arimo:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=3">
 </head>
 <body class="is-login">
 
@@ -45,17 +45,22 @@
         <button class="nav-btn nav-btn-logout" id="navLogout"></button>
       </div>
     </aside>
+    <div class="tirai" id="tirai"></div>
     <div class="app-main">
       <header class="app-topbar">
-        <div>
-          <div class="app-brand-title" id="pageTitle">Dashboard</div>
-          <div class="app-brand-sub" id="pageSub"></div>
+        <div class="topbar-kiri">
+          <button type="button" class="btn-menu" id="btnMenu" aria-label="Buka atau tutup menu">&#9776;</button>
+          <div>
+            <div class="app-brand-title" id="pageTitle">Dashboard</div>
+            <div class="app-brand-sub" id="pageSub"></div>
+          </div>
         </div>
         <div class="app-actions">
           <span class="badge" id="userBadge"></span>
         </div>
       </header>
       <div id="simBanner" class="sim-banner hidden">MODE SIMULASI: pengiriman WhatsApp via Fonnte dinonaktifkan. Poster dan caption tetap dibuat dan dicatat.</div>
+      <div class="page-hero hidden" id="pageHero"></div>
       <main class="app-content" id="content"></main>
     </div>
   </div>
@@ -65,7 +70,7 @@
   <div id="loadingOverlay" class="hidden"><div class="loading-box"><span class="spinner"></span><div id="loadingText">Memproses...</div></div></div>
 
   <script src="js/config.js"></script>
-  <script src="js/app.js"></script>
-  <script src="js/kalender.js"></script>
+  <script src="js/app.js?v=3"></script>
+  <script src="js/kalender.js?v=3"></script>
 </body>
 </html>
