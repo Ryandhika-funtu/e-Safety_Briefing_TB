@@ -497,7 +497,9 @@
   function genDetailHTML(g) {
     var locked = g.status === 'Terkirim';
     var ed = can('editor') && !locked;
-    var tpls = (S.tpls || []).map(function (t) { return '<button class="btn-sm ' + (t.id === g.template ? 'btn-accent' : 'btn-ghost') + '" data-act="tpl" data-t="' + t.id + '" ' + (ed ? '' : 'disabled') + '>' + esc(t.id + ' ' + t.nama) + '</button>'; }).join('');
+    var tpls = '<select data-tplsel ' + (ed ? '' : 'disabled') + '>' + (S.tpls || []).map(function (t) { return '<option value="' + esc(t.id) + '" ' + (String(t.id) === String(g.template) ? 'selected' : '') + '>' + esc(t.id + ' ' + t.nama) + '</option>'; }).join('') + '</select>';
+    var jmlTip = ((g.konten || {}).tips || []).length, opsiTip = '';
+    for (var n = 1; n <= jmlTip; n++) opsiTip += '<option value="' + n + '">Gambar tips ' + n + '</option>';
     var canApprove = ed && ['Draft', 'Menunggu Approval', 'Ditolak', 'Gagal Kirim'].indexOf(g.status) >= 0;
     var sim = S.pref.fonnteMode !== 'LIVE';
     return '<div class="poster-wrap"><div>' + (g.image ? '<img class="poster-img" src="' + g.image + '" alt="Poster">' : '<div class="poster-empty">Belum ada gambar poster</div>') + '</div><div>' +
@@ -505,26 +507,52 @@
       '<h3 style="color:var(--navy);margin-bottom:8px">' + esc(g.judul) + '</h3>' +
       '<dl class="kv"><dt>Sumber</dt><dd>' + esc(g.noSbs || '-') + '</dd><dt>Terkait lintas tahun</dt><dd>' + esc(g.terkait || '-') + '</dd><dt>Dibuat oleh</dt><dd>' + esc(g.dibuat || '-') + '</dd><dt>Disetujui oleh</dt><dd>' + esc(g.disetujui || '-') + '</dd>' +
       (g.waktuKirim ? '<dt>Waktu kirim</dt><dd>' + esc(g.waktuKirim) + '</dd>' : '') + (g.catatan ? '<dt>Catatan</dt><dd>' + esc(g.catatan) + '</dd>' : '') + '</dl>' +
-      (can('editor') ? '<div class="mt"><div class="section-hint" style="margin-bottom:6px">Desain (render ulang tanpa memanggil AI teks)</div><div style="display:flex;gap:6px;flex-wrap:wrap">' + tpls + '</div></div>' : '') +
+      (can('editor') ? '<div class="mt"><div class="section-hint" style="margin-bottom:6px">Desain (ganti desain tidak memakai kuota gambar AI)</div><div style="display:flex;gap:6px;flex-wrap:wrap">' + tpls + '</div></div>' : '') +
       '<div class="mt" style="display:flex;gap:8px;flex-wrap:wrap">' +
-      (ed ? '<button class="btn-ghost btn-sm" data-act="edit">Edit teks</button><button class="btn-ghost btn-sm" data-act="gpdf">Foto PDF</button><button class="btn-ghost btn-sm" data-act="gikon">Pakai ilustrasi</button><button class="btn-ghost btn-sm" data-act="gpoll">Pollinations AI</button><button class="btn-ghost btn-sm" data-act="gnone">Tanpa gambar</button>' : '') +
+      (ed ? '<button class="btn-ghost btn-sm" data-act="edit">Edit teks</button><button class="btn-ghost btn-sm" data-act="gutama">Buat ulang gambar utama</button><button class="btn-ghost btn-sm" data-act="gunggah">Unggah gambar utama</button><select data-tipsel><option value="">Buat ulang gambar tips...</option>' + opsiTip + '</select>' : '') +
       (canApprove ? '<button class="btn-ok btn-sm" data-act="approve">Setujui</button><button class="btn-outline-danger btn-sm" data-act="reject">Tolak</button>' : '') +
       (ed && g.status === 'Disetujui' ? '<button class="btn-ghost btn-sm" data-act="unapprove">Batalkan persetujuan</button>' : '') +
       (ed && g.fileId && ['Terkirim', 'Simulasi Terkirim'].indexOf(g.status) < 0 ? '<button class="btn-accent btn-sm" data-act="send">' + (sim ? 'Kirim (simulasi)' : 'Kirim ke WhatsApp') + '</button>' : '') +
-      (g.image ? '<a download="' + esc(g.nomor) + '.png" href="' + g.image + '"><button class="btn-ghost btn-sm" type="button">Unduh PNG</button></a>' : '') +
+      (g.image ? '<a download="' + esc(g.nomor) + '.jpg" href="' + g.image + '"><button class="btn-ghost btn-sm" type="button">Unduh poster</button></a>' : '') +
       (g.link ? '<a href="' + esc(g.link) + '" target="_blank" rel="noopener"><button class="btn-ghost btn-sm" type="button">Buka di Drive</button></a>' : '') +
       (can('admin') ? '<button class="btn-outline-danger btn-sm right" data-act="del">Hapus</button>' : '') + '</div>' +
       '<div class="mt"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b style="color:var(--navy)">Caption WhatsApp</b><button class="btn-ghost btn-sm" data-act="copy">Salin</button></div><div class="pre">' + esc(g.caption) + '</div></div>' +
       '</div></div>';
   }
+  /* Potong tengah ke 4:3 dan perkecil di browser sebelum dikirim */
+  function pilihGambar(lanjut) {
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/jpeg,image/png';
+    inp.onchange = function () {
+      var file = inp.files[0]; if (!file) return;
+      var img = new Image(), url = URL.createObjectURL(file);
+      img.onload = function () {
+        var c = document.createElement('canvas'); c.width = 1024; c.height = 768;
+        var k = Math.max(c.width / img.width, c.height / img.height), w = img.width * k, h = img.height * k, x = c.getContext('2d');
+        x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+        x.drawImage(img, (c.width - w) / 2, (c.height - h) / 2, w, h);
+        URL.revokeObjectURL(url);
+        lanjut(c.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = function () { toast('Berkas bukan gambar yang valid', 'err'); };
+      img.src = url;
+    };
+    inp.click();
+  }
   function bindGen(root, g, after) {
+    root.onchange = function (e) {
+      var t = e.target, tugas;
+      if (t.hasAttribute('data-tplsel')) tugas = { id: g.id, templateId: t.value };
+      else if (t.hasAttribute('data-tipsel') && t.value) tugas = { id: g.id, regenImage: true, gambarMode: 'tip:' + t.value };
+      else return;
+      busy('Merender ulang poster...', api('gen.rerender', tugas)).then(function (ng) { if (ng) after(ng); }).catch(function (er) { toast(er.message, 'err'); });
+    };
     root.onclick = function (e) {
       var b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
       var a = b.dataset.act;
       var run = function (txt, p) { return busy(txt, p).then(function (ng) { if (ng) after(ng); }).catch(function (er) { toast(er.message, 'err'); }); };
-      if (a === 'tpl') return run('Merender ulang poster dengan desain baru...', api('gen.rerender', { id: g.id, templateId: b.dataset.t }));
-      var gm = { gpdf: 'pdf_ikon', gikon: 'ikon', gpoll: 'poll', gnone: 'none' }[a];
-      if (gm) return run('Mengganti gambar dan merender ulang...', api('gen.rerender', { id: g.id, regenImage: true, gambarMode: gm }));
+      var ganti = function (mode) { return run('Mengganti gambar dan merender ulang...', api('gen.rerender', { id: g.id, regenImage: true, gambarMode: mode })); };
+      if (a === 'gutama') return ganti('utama');
+      if (a === 'gunggah') return pilihGambar(function (uri) { ganti('unggah:' + uri); });
       if (a === 'edit') return openGenEdit(g, after);
       if (a === 'copy') { navigator.clipboard.writeText(g.caption || '').then(function () { toast('Caption disalin'); }); return; }
       var statusCall = function (st, msg) { return api('gen.status', { id: g.id, status: st }).then(function () { toast(msg); return api('gen.get', { id: g.id }); }); };
@@ -578,13 +606,12 @@
       var topik = res[1];
       var tpls = res[2];
       var pre = S.posterPre || {}; S.posterPre = null;
-      var src = pre.tipe || 'AUTO', tpl = S.pref.defaultTpl || 'T1';
+      var src = pre.tipe || 'AUTO';
       el.innerHTML = '<div class="grid-2-1 stack"><div class="section-card"><div class="section-title">' + ic('poster') + ' Pengaturan poster</div><div class="form-grid mt">' +
         '<div class="fg"><label>Sumber konten</label><div class="seg" id="srcSeg"><button data-s="AUTO">Otomatis</button><button data-s="SBS">Pilih SBS</button><button data-s="TOPIK">Pilih topik custom</button></div><div class="help" id="srcHelp"></div></div>' +
         '<div class="fg hidden" id="gSbs"><label>SBS sumber</label><select id="selSbs">' + sbs.map(function (s) { return '<option value="' + esc(s.id) + '" ' + (pre.refId === s.id ? 'selected' : '') + '>' + esc((s.no || '-') + ' (' + s.tahun + ') ' + s.judul) + '</option>'; }).join('') + '</select></div>' +
         '<div class="fg hidden" id="gTopik"><label>Topik custom</label><select id="selTopik">' + topik.map(function (t) { return '<option value="' + esc(t.id) + '" ' + (pre.refId === t.id ? 'selected' : '') + '>' + esc(t.judul + ' [' + t.status + ']') + '</option>'; }).join('') + '</select></div>' +
-        '<div class="fg"><label>Desain</label><div class="tpl-pick" id="tplPick">' + tpls.map(function (t, i) { return '<div class="tpl ' + (t.id === tpl ? 'on' : '') + '" data-t="' + t.id + '"><i class="t' + (i + 1) + '"></i><b>' + esc(t.id + ' ' + t.nama) + '</b><span>' + esc(t.deskripsi) + '</span></div>'; }).join('') + '</div></div>' +
-        '<div class="fg"><label>Sumber gambar</label><select id="selImg"><option value="pdf_ikon">Foto PDF, jika tidak ada pakai ilustrasi/ikon (disarankan)</option><option value="pdf_poll">Foto PDF, lalu Pollinations AI, lalu ikon</option><option value="poll">Pollinations AI, lalu ikon</option><option value="pdf">Hanya foto dari PDF</option><option value="ikon">Hanya ilustrasi/ikon bermerek</option><option value="none">Tanpa gambar</option></select></div>' +
+        '<div class="fg"><label>Desain</label><select id="selTpl"><option value="">Acak (tidak berulang dalam bulan yang sama)</option>' + tpls.map(function (t) { return '<option value="' + esc(t.id) + '">' + esc(t.id + ' ' + t.nama) + '</option>'; }).join('') + '</select></div>' +
         '<div class="fg c6"><label>Tanggal poster</label><input type="date" id="selDate"></div></div>' +
         '<div class="mt"><button class="btn-accent" id="btnGen">Buat poster</button></div></div>' +
         '<div class="section-card" id="resCard"><div class="section-title">Hasil</div><div class="poster-empty mt">Poster akan tampil di sini setelah dibuat. Proses biasanya 1 sampai 3 menit.</div></div></div>';
@@ -598,13 +625,12 @@
       }
       setSrc(src);
       $('#srcSeg').onclick = function (e) { var b = e.target.closest('button'); if (b) setSrc(b.dataset.s); };
-      $('#tplPick').onclick = function (e) { var t = e.target.closest('.tpl'); if (!t) return; tpl = t.dataset.t; $$('#tplPick .tpl').forEach(function (x) { x.classList.toggle('on', x === t); }); };
       $('#btnGen').onclick = function () {
-        var params = { tipe: src, templateId: tpl, gambarMode: $('#selImg').value, tanggal: $('#selDate').value };
+        var params = { tipe: src, templateId: $('#selTpl').value, tanggal: $('#selDate').value };
         if (src === 'SBS') params.refId = $('#selSbs').value;
         if (src === 'TOPIK') params.refId = $('#selTopik').value;
         if ((src === 'SBS' || src === 'TOPIK') && !params.refId) return toast('Pilih sumber terlebih dahulu', 'warn');
-        busy('Gemini menyusun konten dan merender poster A4. Mohon tunggu 1 sampai 3 menit...', api('gen.create', params)).then(function (g) {
+        busy('AI menyusun teks, gambar, dan poster. Mohon tunggu 1 sampai 3 menit...', api('gen.create', params)).then(function (g) {
           toast('Poster dibuat dengan status Draft');
           var rc = $('#resCard');
           function draw(x) { g = x; rc.innerHTML = '<div class="section-title">Hasil</div><div class="mt" id="gBody2">' + genDetailHTML(g) + '</div>'; bindGen($('#gBody2'), g, draw); }
