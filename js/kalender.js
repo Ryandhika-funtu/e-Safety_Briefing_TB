@@ -1,71 +1,132 @@
-/* Halaman Jadwal Poster: satu kartu per hari, satu tombol utama per kartu */
+/* Halaman Jadwal Poster: kalender bulanan dan tampilan satu hari, berpindah dengan transisi halus */
 (function () {
   var A = window.ESB, esc = A.esc;
   var HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-  var BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-  var D = null, EL = null, jumlah = 14;
+  var BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  var D = null, EL = null, bulan = '', pilih = null, tetap = false, TH = {}, diminta = {};
 
   function tambah(tgl, n) { var d = new Date(tgl + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
-  function label(tgl) { var d = new Date(tgl + 'T12:00:00Z'); return HARI[d.getUTCDay()] + ', ' + d.getUTCDate() + ' ' + BLN[d.getUTCMonth()]; }
+  function hariKe(tgl) { return new Date(tgl + 'T12:00:00Z').getUTCDay(); }
+  function label(tgl) { return HARI[hariKe(tgl)] + ', ' + Number(tgl.slice(8)) + ' ' + BLN[Number(tgl.slice(5, 7)) - 1]; }
+  function geserBulan(b, n) { var d = new Date(b + '-15T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); }
   function slot(tgl) { return D.slot.filter(function (s) { return s.tanggal === tgl; })[0]; }
+  function selesai(s) { return !!s && (s.status === 'Terkirim' || s.status === 'Simulasi'); }
   function kirim(teks, aksi, data) {
     return A.busy(teks, A.api(aksi, data)).then(function (d) { D = d; gambar(); return true; }).catch(function (e) { A.toast(e.message, 'err'); });
   }
   function status(s) {
-    if (!s) return ['', 'Kosong'];
-    if (s.status === 'Terkirim') return ['badge-ok', 'Terkirim'];
-    if (s.status === 'Simulasi') return ['badge-sim', 'Terkirim (simulasi)'];
-    if (s.status === 'Gagal') return ['badge-danger', 'Gagal kirim'];
-    if (s.hilang) return ['badge-danger', 'Poster sudah dihapus'];
-    if (s.jenis === 'UNGGAH' || s.statusPoster === 'Disetujui') return ['badge-info', 'Siap kirim'];
-    return ['badge-warn', 'Perlu disetujui'];
+    if (!s) return ['kosong', 'Kosong'];
+    if (s.status === 'Terkirim') return ['kirim', 'Terkirim'];
+    if (s.status === 'Simulasi') return ['kirim', 'Terkirim (simulasi)'];
+    if (s.status === 'Gagal') return ['gagal', 'Gagal kirim'];
+    if (s.hilang) return ['gagal', 'Poster sudah dihapus'];
+    if (s.jenis === 'UNGGAH' || s.statusPoster === 'Disetujui') return ['siap', 'Siap kirim'];
+    return ['cek', 'Perlu disetujui'];
+  }
+
+  /* Transisi: elemen asal membesar menjadi elemen tujuan. Browser lama langsung berpindah dengan efek muncul. */
+  function transisi(jenis, asal, ubah, tujuan) {
+    var diam = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!document.startViewTransition || diam) { ubah(); var w = EL.firstElementChild; if (w) w.classList.add('kal-muncul'); return; }
+    var akar = document.documentElement, el = null;
+    akar.setAttribute('data-kal', jenis);
+    if (asal) asal.style.viewTransitionName = 'kal-fokus';
+    var t = document.startViewTransition(function () {
+      if (asal) asal.style.viewTransitionName = '';
+      ubah();
+      el = EL.querySelector(tujuan);
+      if (el) el.style.viewTransitionName = 'kal-fokus';
+    });
+    t.finished.finally(function () { akar.removeAttribute('data-kal'); if (el) el.style.viewTransitionName = ''; });
+  }
+  function bukaHari(tgl, asal) { transisi('zoom', asal, function () { pilih = tgl; bulan = tgl.slice(0, 7); gambar(); window.scrollTo(0, 0); }, '.kd-kartu'); }
+  function tutupHari() {
+    var t = pilih;
+    transisi('zoom', EL.querySelector('.kd-kartu'), function () { pilih = null; gambar(); }, '.kc[data-t="' + t + '"]');
+  }
+  function geserHari(tgl) {
+    if (tgl < D.hariIni || tgl === pilih) return;
+    transisi(tgl > pilih ? 'maju' : 'mundur', EL.querySelector('.kd-kartu'), function () { pilih = tgl; bulan = tgl.slice(0, 7); gambar(); }, '.kd-kartu');
+  }
+  function gantiBulan(n) {
+    var baru = geserBulan(bulan, n);
+    if (baru < D.hariIni.slice(0, 7)) return;
+    transisi(n > 0 ? 'maju' : 'mundur', EL.querySelector('.kg'), function () { bulan = baru; gambar(); }, '.kg');
+  }
+
+  function ringkas() {
+    var n = { siap: 0, cek: 0, kosong: 0 };
+    for (var i = 0; i < 7; i++) { var k = status(slot(tambah(D.hariIni, i)))[0]; if (k === 'kirim') k = 'siap'; if (k === 'gagal') k = 'cek'; n[k]++; }
+    return '<div class="kh-ringkas"><span>7 hari ke depan</span><i class="s-siap"><b>' + n.siap + '</b> siap</i><i class="s-cek"><b>' + n.cek + '</b> perlu dicek</i><i class="s-kosong"><b>' + n.kosong + '</b> kosong</i></div>';
+  }
+
+  function viewBulan() {
+    var awal = bulan + '-01', geser = (hariKe(awal) + 6) % 7, sel = '';
+    var jml = new Date(Date.UTC(Number(bulan.slice(0, 4)), Number(bulan.slice(5)), 0)).getUTCDate();
+    for (var i = 0; i < geser; i++) sel += '<div></div>';
+    for (var h = 1; h <= jml; h++) {
+      var t = bulan + '-' + (h < 10 ? '0' : '') + h, s = slot(t), st = status(s), lewat = t < D.hariIni;
+      sel += '<button class="kc s-' + (lewat ? 'lewat' : st[0]) + (t === D.hariIni ? ' ini' : '') + '" data-k="hari" data-t="' + t + '"' + (lewat ? ' disabled' : '') +
+        ' aria-label="' + label(t) + ', ' + (lewat ? 'sudah lewat' : st[1]) + '" style="--i:' + (geser + h - 1) + '">' +
+        '<span class="kc-gbr" data-th="' + esc(s && s.ref || '') + '"></span><span class="kc-tgl">' + h + '</span>' + (s && s.kunci ? '<span class="kc-kunci">&#128274;</span>' : '') +
+        (lewat ? '' : s ? '<span class="kc-judul">' + esc(s.judul || '(tanpa judul)') + '</span><span class="kc-st">' + st[1] + '</span>' : '<span class="kc-plus">+</span>') + '</button>';
+    }
+    return '<div class="kal-wrap">' +
+      '<div class="kh"><div class="kh-atas"><button class="kh-btn" data-k="bln" data-n="-1" aria-label="Bulan sebelumnya"' + (bulan <= D.hariIni.slice(0, 7) ? ' disabled' : '') + '>&#8249;</button>' +
+      '<h2>' + BLN[Number(bulan.slice(5)) - 1] + ' ' + bulan.slice(0, 4) + '</h2><button class="kh-btn" data-k="bln" data-n="1" aria-label="Bulan berikutnya">&#8250;</button>' +
+      '<button class="kh-btn kh-ini" data-k="hari" data-t="' + D.hariIni + '">Hari ini</button></div>' + ringkas() +
+      '<div class="kh-auto"><div><b>Kirim otomatis 06.00 sampai 07.00</b><small>' + (D.aktif ? 'Aktif' : 'Mati') + ' &middot; ' + (D.live ? 'pesan benar-benar terkirim' : 'mode simulasi') + ' &middot; stok cadangan ' + D.stok.length + '</small></div>' +
+      (A.can('admin') ? '<button class="saklar' + (D.aktif ? ' on' : '') + '" data-k="auto" role="switch" aria-checked="' + !!D.aktif + '" aria-label="Kirim otomatis"><span></span></button>' : '') + '</div></div>' +
+      '<div class="kg"><div class="kg-hari"><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span><span>Min</span></div><div class="kg-sel">' + sel + '</div></div>' +
+      '<div class="kal-legenda"><i class="s-kosong">Kosong</i><i class="s-cek">Perlu disetujui</i><i class="s-siap">Siap kirim</i><i class="s-kirim">Terkirim</i><i class="s-gagal">Gagal</i></div></div>';
+  }
+
+  function viewHari() {
+    var t = pilih, s = slot(t), st = status(s), edit = A.can('editor'), pita = '';
+    var mulai = tambah(t, -3) < D.hariIni ? D.hariIni : tambah(t, -3);
+    for (var i = 0; i < 7; i++) {
+      var x = tambah(mulai, i);
+      pita += '<button class="kp s-' + status(slot(x))[0] + (x === t ? ' aktif' : '') + '" data-k="geser" data-t="' + x + '"><small>' + HARI[hariKe(x)].slice(0, 3) + '</small><b>' + Number(x.slice(8)) + '</b><i></i></button>';
+    }
+    var aksi = '';
+    if (!s && edit) aksi = '<div class="kd-pilihan">' +
+      '<button class="kt utama" data-p="ai"><em>&#10024;</em><b>Buat otomatis</b><small>AI menyusun teks dan gambar</small></button>' +
+      '<button class="kt" data-p="stok"><em>&#128450;</em><b>Pakai stok</b><small>' + D.stok.length + ' poster disetujui</small></button>' +
+      '<button class="kt" data-p="unggah"><em>&#11014;</em><b>Unggah sendiri</b><small>Gambar dan caption Anda</small></button></div>';
+    else if (s) {
+      if (s.jenis === 'POSTER' && !s.hilang) aksi += '<button class="kd-utama" data-k="lihat">' + (s.statusPoster === 'Disetujui' || selesai(s) ? 'Lihat poster' : 'Periksa dan setujui') + '</button>';
+      if (edit && !selesai(s)) aksi += '<div class="kd-kecil"><button data-k="ganti">Ganti isi</button><button data-k="atur">Pindahkan</button><button data-k="kunci">' + (s.kunci ? 'Buka kunci' : 'Kunci') + '</button><button class="bahaya" data-k="hapus">Kosongkan</button></div>';
+    }
+    return '<div class="kal-wrap kd"><button class="kd-kembali" data-k="kembali">&#8249; Kalender</button><div class="kp-pita">' + pita + '</div>' +
+      '<div class="kd-kartu s-' + st[0] + '"><div class="kd-gbr" data-th="' + esc(s && s.ref || '') + '" data-besar="1"><span>' + (s ? '&#128247;' : '&#43;') + '</span></div>' +
+      '<div class="kd-isi"><span class="kd-st">' + st[1] + (s && s.kunci ? ' &#128274;' : '') + '</span><h2>' + label(t) + '</h2>' +
+      '<p>' + (s ? esc(s.judul || '(tanpa judul)') : 'Belum ada konten untuk hari ini. Pilih cara mengisinya.') + '</p>' +
+      (s && s.catatan ? '<div class="kd-catatan">' + esc(s.catatan) + '</div>' : '') + aksi + '<div id="kalForm"></div></div></div></div>';
   }
 
   function gambar() {
-    var edit = A.can('editor'), kartu = '';
-    for (var i = 0; i < jumlah; i++) {
-      var t = tambah(D.hariIni, i), s = slot(t), st = status(s), selesai = s && (s.status === 'Terkirim' || s.status === 'Simulasi');
-      var utama = '', lain = '';
-      if (!s) utama = edit ? '<button class="btn-accent" data-k="isi">Isi</button>' : '';
-      else {
-        if (s.jenis === 'POSTER' && !s.hilang) utama = '<button class="' + (s.statusPoster === 'Disetujui' || selesai ? 'btn-ghost' : 'btn-accent') + '" data-k="lihat">' + (s.statusPoster === 'Disetujui' || selesai ? 'Lihat' : 'Periksa dan setujui') + '</button>';
-        if (edit && !selesai) lain = '<button class="btn-ghost" data-k="atur">Atur</button>';
-      }
-      kartu += '<div class="kal-kartu" data-t="' + t + '"><div class="kal-gbr" data-th="' + esc(s && s.ref || '') + '">' + (s ? '<span>&#128247;</span>' : '<span>+</span>') + '</div>' +
-        '<div class="kal-isi"><b>' + (i === 0 ? 'Hari ini, ' : i === 1 ? 'Besok, ' : '') + label(t) + (s && s.kunci ? ' &#128274;' : '') + '</b>' +
-        '<div class="kal-judul">' + (s ? esc(s.judul || '(tanpa judul)') : 'Belum ada konten') + '</div><span class="badge ' + st[0] + '">' + st[1] + '</span>' +
-        (s && s.catatan ? '<div class="kal-catatan">' + esc(s.catatan) + '</div>' : '') + '</div><div class="kal-aksi">' + utama + lain + '</div></div>';
-    }
-    EL.innerHTML = '<div class="section-card kal-atas"><div><b>Kirim otomatis pukul 06.00 sampai 07.00: ' + (D.aktif ? 'AKTIF' : 'MATI') + '</b>' +
-      '<div class="section-hint">' + (D.live ? 'Pesan benar-benar dikirim ke WhatsApp.' : 'Mode simulasi: belum ada pesan yang dikirim.') + ' Stok cadangan: ' + D.stok.length + ' poster disetujui.</div></div>' +
-      (A.can('admin') ? '<button class="' + (D.aktif ? 'btn-ghost' : 'btn-ok') + '" data-k="auto">' + (D.aktif ? 'Matikan' : 'Aktifkan') + '</button>' : '') + '</div>' +
-      kartu + '<div class="kal-lagi"><button class="btn-ghost" data-k="lagi">Tampilkan 14 hari lagi</button></div>';
+    EL.innerHTML = pilih ? viewHari() : viewBulan();
     foto();
+  }
+  function pasang(id) {
+    Array.prototype.forEach.call(EL.querySelectorAll('[data-th="' + id + '"]'), function (el) {
+      el.innerHTML = '<img alt="Poster" src="' + TH[id] + '">'; el.parentNode.classList.add('berfoto');
+    });
   }
   function foto() {
     var ids = D.slot.filter(function (s) { return s.jenis === 'POSTER' && s.fileId; }).map(function (s) { return s.ref; });
-    for (var i = 0; i < ids.length; i += 6) A.api('gen.thumbs', { ids: ids.slice(i, i + 6) }).then(function (r) {
-      Object.keys(r).forEach(function (id) { var el = EL.querySelector('[data-th="' + id + '"]'); if (el) el.innerHTML = '<img alt="Poster" src="' + r[id] + '">'; });
-    }).catch(function () { });
+    ids.forEach(function (id) { if (TH[id]) pasang(id); });
+    var kurang = ids.filter(function (id) { return !TH[id] && !diminta[id]; });
+    kurang.forEach(function (id) { diminta[id] = 1; });
+    for (var i = 0; i < kurang.length; i += 6) A.api('gen.thumbs', { ids: kurang.slice(i, i + 6) }).then(function (r) {
+      Object.keys(r).forEach(function (id) { TH[id] = r[id]; pasang(id); });
+    }).catch(function () { kurang.forEach(function (id) { delete diminta[id]; }); });
   }
 
   function jendela(judul, isi) {
     return A.openModal('<div class="modal-head"><h3>' + esc(judul) + '</h3><button class="btn-x" data-close>&times;</button></div>' + isi);
   }
 
-  function pilihIsi(tgl) {
-    var ov = jendela('Isi ' + label(tgl),
-      '<div class="kal-pilihan"><button class="btn-accent" data-p="ai">Buat poster otomatis (AI)</button>' +
-      '<button class="btn-ghost" data-p="stok">Pakai poster yang sudah disetujui (' + D.stok.length + ')</button>' +
-      '<button class="btn-ghost" data-p="unggah">Unggah gambar sendiri</button></div><div id="kalForm"></div>');
-    var f = ov.querySelector('#kalForm');
-    ov.querySelector('.kal-pilihan').onclick = function (e) {
-      var p = e.target.getAttribute('data-p');
-      if (p === 'ai') formAI(ov, f, tgl);
-      if (p === 'stok') formStok(ov, f, tgl);
-      if (p === 'unggah') formUnggah(ov, f, tgl);
-    };
-  }
   function formAI(ov, f, tgl) {
     f.innerHTML = '<p>Memuat daftar SBS...</p>';
     A.api('sbs.list').then(function (rows) {
@@ -107,37 +168,71 @@
   }
 
   function atur(tgl) {
-    var s = slot(tgl);
-    var ov = jendela('Atur ' + label(tgl),
-      '<div class="kal-pilihan"><button class="btn-ghost" data-a="ganti">Ganti isi</button>' +
-      '<button class="btn-ghost" data-a="kunci">' + (s.kunci ? 'Buka kunci' : 'Kunci tanggal ini') + '</button>' +
-      '<button class="btn-outline-danger" data-a="hapus">Kosongkan</button></div>' +
+    var ov = jendela('Pindahkan ' + label(tgl),
       '<div class="fg"><label>Pindahkan ke tanggal</label><input type="date" id="kKe" min="' + D.hariIni + '" value="' + tambah(tgl, 1) + '"></div>' +
       '<div class="fg"><label>Jika tanggal tujuan sudah terisi</label><select id="kCara"><option value="sisip">Sisipkan, yang lain mundur sehari</option><option value="tukar">Tukar tempat</option><option value="timpa">Timpa isi tujuan</option></select></div>' +
-      '<button class="btn-accent btn-wide" data-a="pindah">Pindahkan</button>');
-    ov.querySelector('.modal-box').onclick = function (e) {
-      var a = e.target.getAttribute('data-a'); if (!a) return;
+      '<button class="btn-accent btn-wide" id="kPindah">Pindahkan</button>');
+    ov.querySelector('#kPindah').onclick = function () {
       var ke = ov.querySelector('#kKe').value, cara = ov.querySelector('#kCara').value;
       ov.close();
-      if (a === 'ganti') return pilihIsi(tgl);
-      if (a === 'kunci') return kirim('Menyimpan...', 'kal.kunci', { tanggal: tgl });
-      if (a === 'hapus') return A.confirmBox('Kosongkan ' + label(tgl) + '?', 'Kosongkan', true).then(function (ok) { if (ok) kirim('Menghapus...', 'kal.hapus', { tanggal: tgl }); });
       kirim('Memindahkan jadwal...', 'kal.pindah', { dari: tgl, ke: ke, cara: cara });
+    };
+  }
+
+  function isiLewat(p, tgl) {
+    var f = EL.querySelector('#kalForm'), ov = { close: function () { } };
+    Array.prototype.forEach.call(EL.querySelectorAll('[data-p]'), function (b) { b.classList.toggle('dipilih', b.getAttribute('data-p') === p); });
+    f.onclick = null;
+    if (p === 'ai') formAI(ov, f, tgl);
+    if (p === 'stok') formStok(ov, f, tgl);
+    if (p === 'unggah') formUnggah(ov, f, tgl);
+  }
+  function ganti(tgl) {
+    var ov = jendela('Ganti isi ' + label(tgl),
+      '<div class="kal-pilihan"><button class="btn-accent" data-p="ai">Buat poster otomatis (AI)</button>' +
+      '<button class="btn-ghost" data-p="stok">Pakai poster yang sudah disetujui (' + D.stok.length + ')</button>' +
+      '<button class="btn-ghost" data-p="unggah">Unggah gambar sendiri</button></div><div id="kalForm"></div>');
+    var f = ov.querySelector('#kalForm');
+    ov.querySelector('.kal-pilihan').onclick = function (e) {
+      var p = e.target.getAttribute('data-p');
+      f.onclick = null;
+      if (p === 'ai') formAI(ov, f, tgl);
+      if (p === 'stok') formStok(ov, f, tgl);
+      if (p === 'unggah') formUnggah(ov, f, tgl);
     };
   }
 
   A.VIEWS.kalender = function (el) {
     EL = el;
+    if (!tetap) pilih = null;
+    tetap = false;
     return A.api('kal.data').then(function (d) {
-      D = d; gambar();
+      D = d;
+      if (!bulan || bulan < D.hariIni.slice(0, 7)) bulan = D.hariIni.slice(0, 7);
+      gambar();
       el.onclick = function (e) {
+        if (A.view() !== 'kalender') return;
+        var p = e.target.closest('.kd-pilihan [data-p]'); if (p) return isiLewat(p.getAttribute('data-p'), pilih);
         var b = e.target.closest('[data-k]'); if (!b) return;
-        var k = b.getAttribute('data-k'), kartu = b.closest('[data-t]'), t = kartu && kartu.getAttribute('data-t');
-        if (k === 'isi') pilihIsi(t);
-        if (k === 'atur') atur(t);
-        if (k === 'lihat') A.openGen(slot(t).ref, function () { if (A.view() === 'kalender') A.go('kalender'); });
-        if (k === 'lagi') { jumlah += 14; gambar(); }
+        var k = b.getAttribute('data-k'), t = b.getAttribute('data-t');
+        if (k === 'hari') bukaHari(t, b.classList.contains('kc') ? b : EL.querySelector('.kc[data-t="' + t + '"]'));
+        if (k === 'kembali') tutupHari();
+        if (k === 'geser') geserHari(t);
+        if (k === 'bln') gantiBulan(Number(b.getAttribute('data-n')));
+        if (k === 'ganti') ganti(pilih);
+        if (k === 'atur') atur(pilih);
+        if (k === 'kunci') kirim('Menyimpan...', 'kal.kunci', { tanggal: pilih });
+        if (k === 'hapus') { var h = pilih; A.confirmBox('Kosongkan ' + label(h) + '?', 'Kosongkan', true).then(function (ok) { if (ok) kirim('Menghapus...', 'kal.hapus', { tanggal: h }); }); }
+        if (k === 'lihat') A.openGen(slot(pilih).ref, function () { if (A.view() === 'kalender') { tetap = true; TH = {}; diminta = {}; A.go('kalender'); } });
         if (k === 'auto') A.confirmBox(D.aktif ? 'Matikan kirim otomatis?' : 'Aktifkan kirim otomatis setiap pagi? Jadwal otomatis lama akan dihentikan.', D.aktif ? 'Matikan' : 'Aktifkan').then(function (ok) { if (ok) kirim('Menyimpan...', 'kal.auto', { aktif: !D.aktif }); });
+      };
+      var x0 = null, y0 = 0;
+      el.ontouchstart = function (e) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; };
+      el.ontouchend = function (e) {
+        if (x0 === null || A.view() !== 'kalender') return;
+        var dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+        if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5 || e.target.closest('.kp-pita, #kalForm')) return;
+        if (pilih) geserHari(tambah(pilih, dx < 0 ? 1 : -1)); else gantiBulan(dx < 0 ? 1 : -1);
       };
     });
   };
