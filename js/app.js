@@ -486,8 +486,11 @@
   function bisaPeriksa() { return can('editor') || S.user.role === 'verifikator'; }
   function genDetailHTML(g) {
     var locked = g.status === 'Terkirim';
+    /* Poster yang sudah disetujui: hanya verifikator atau admin yang boleh mengubah */
+    var setuju = g.status === 'Disetujui' || (!!g.disetujui && g.disetujui !== '-');
+    var tahan = setuju && !(S.user.role === 'admin' || S.user.role === 'verifikator');
     var ed = can('editor') && !locked;
-    var cek = bisaPeriksa() && !locked;
+    var cek = bisaPeriksa() && !locked && !tahan;
     var tpls = '<select data-tplsel ' + (cek ? '' : 'disabled') + '>' + (S.tpls || []).map(function (t) { return '<option value="' + esc(t.id) + '" ' + (String(t.id) === String(g.template) ? 'selected' : '') + '>' + esc(t.id + ' ' + t.nama) + '</option>'; }).join('') + '</select>';
     var jmlTip = ((g.konten || {}).tips || []).length, opsiTip = '';
     for (var n = 1; n <= jmlTip; n++) opsiTip += '<option value="' + n + '">Gambar tips ' + n + '</option>';
@@ -498,7 +501,8 @@
       '<h3 style="color:var(--navy);margin-bottom:8px">' + esc(g.judul) + '</h3>' +
       '<dl class="kv"><dt>Sumber</dt><dd>' + esc(g.noSbs || '-') + '</dd><dt>Terkait lintas tahun</dt><dd>' + esc(g.terkait || '-') + '</dd><dt>Dibuat oleh</dt><dd>' + esc(g.dibuat || '-') + '</dd><dt>Disetujui oleh</dt><dd>' + esc(g.disetujui || '-') + '</dd>' +
       (g.waktuKirim ? '<dt>Waktu kirim</dt><dd>' + esc(g.waktuKirim) + '</dd>' : '') + (g.catatan ? '<dt>Catatan</dt><dd>' + esc(g.catatan) + '</dd>' : '') + '</dl>' +
-      (bisaPeriksa() ? '<details class="mt ubah"><summary>Ubah desain atau gambar</summary><div class="mt"><div class="section-hint" style="margin-bottom:6px">Desain (ganti desain tidak memakai kuota gambar AI)</div><div style="display:flex;gap:6px;flex-wrap:wrap">' + tpls + '</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' + (ed ? '<button class="btn-ghost btn-sm" data-act="gutama">Buat ulang gambar utama</button><button class="btn-ghost btn-sm" data-act="gunggah">Unggah gambar utama</button><select data-tipsel><option value="">Buat ulang gambar tips...</option>' + opsiTip + '</select>' : '') + '</div></div></details>' : '') +
+      (tahan && !locked ? '<div class="note warn mt">Poster sudah disetujui. Hanya verifikator atau admin yang dapat mengubahnya.</div>' : '') +
+      (bisaPeriksa() && !tahan ? '<details class="mt ubah"><summary>Ubah desain atau gambar</summary><div class="mt"><div class="section-hint" style="margin-bottom:6px">Desain (ganti desain tidak memakai kuota gambar AI)</div><div style="display:flex;gap:6px;flex-wrap:wrap">' + tpls + '</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' + (ed && cek ? '<button class="btn-ghost btn-sm" data-act="gutama">Buat ulang gambar utama</button><button class="btn-ghost btn-sm" data-act="gunggah">Unggah gambar utama</button><select data-tipsel><option value="">Buat ulang gambar tips...</option>' + opsiTip + '</select>' : '') + '</div></div></details>' : '') +
       '<div class="mt" style="display:flex;gap:8px;flex-wrap:wrap">' +
       (cek ? '<button class="btn-ghost btn-sm" data-act="edit">Edit teks</button>' : '') +
       (canApprove ? '<button class="btn-ok btn-sm" data-act="approve">Setujui</button><button class="btn-outline-danger btn-sm" data-act="reject">Tolak</button>' : '') +
@@ -587,13 +591,25 @@
       busy('Menyimpan dan merender ulang poster...', api('gen.update', payload)).then(after).catch(function (e) { toast(e.message, 'err'); });
     };
   }
+  function segarkan() {
+    if (S.view === 'kalender' && window.ESB.segarkanKalender) return window.ESB.segarkanKalender();
+    if (S.view === 'riwayat' || S.view === 'dashboard') go(S.view);
+  }
   function openGen(id, sesudah) {
     ensureTpls().then(function () { return busy('Memuat poster...', api('gen.get', { id: id })); }).then(function (g) {
       var ov = openModal('<div class="modal-head"><h3>Poster ' + esc(g.nomor) + '</h3><button class="btn-x" data-close>&times;</button></div><div id="gBody"></div>', 'xl');
       var body = ov.querySelector('#gBody');
-      function draw(x) { g = x; body.innerHTML = genDetailHTML(g); bindGen(body, g, draw); }
+      var berubah = false;
+      function draw(x) { if (x !== g) berubah = true; g = x; body.innerHTML = genDetailHTML(g); bindGen(body, g, draw); }
       draw(g);
-      if (sesudah) { var tutup = ov.remove; ov.close = ov.remove = function () { tutup(); sesudah(); }; $$('[data-close]', ov).forEach(function (b) { b.onclick = ov.close; }); }
+      /* Saat jendela ditutup, layar di belakangnya dimuat ulang bila poster berubah */
+      var tutup = ov.remove, sudah = false;
+      ov.close = ov.remove = function () {
+        tutup.call(ov);
+        if (sudah) return; sudah = true;
+        if (sesudah) sesudah(); else if (berubah) segarkan();
+      };
+      $$('[data-close]', ov).forEach(function (b) { b.onclick = ov.close; });
     }).catch(function (e) { toast(e.message, 'err'); });
   }
 

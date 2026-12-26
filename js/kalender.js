@@ -229,6 +229,8 @@
     };
   }
 
+  A.segarkanKalender = function () { if (A.view() === 'kalender') { tetap = true; TH = {}; diminta = {}; A.go('kalender'); } };
+
   A.VIEWS.kalender = function (el) {
     EL = el;
     if (!tetap) pilih = null;
