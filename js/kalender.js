@@ -172,6 +172,22 @@
       };
     }).catch(function (e) { A.toast(e.message, 'err'); });
   }
+  /* Pratinjau dulu: poster bisa diperbesar, baru dipasang lewat tombol Pakai */
+  function pratinjauStok(ov, id, tgl) {
+    A.busy('Memuat poster...', A.api('gen.get', { id: id })).then(function (g) {
+      var p = A.openModal('<div class="modal-head"><h3>' + esc((g.konten || {}).judul || g.judul || 'Pratinjau poster') + '</h3><button class="btn-x" data-close>&times;</button></div>' +
+        (g.image ? '<img class="stok-besar" alt="Poster" src="' + g.image + '" title="Ketuk untuk memperbesar">' : '<p>Belum ada gambar poster.</p>') +
+        '<div class="modal-foot">' + (g.image ? '<button class="btn-ghost" type="button" data-a="zoom">&#128269; Perbesar</button>' : '') +
+        '<button class="btn-ghost" type="button" data-close>Kembali</button><button class="btn-accent" type="button" data-a="pakai">Pakai poster ini</button></div>');
+      var img = p.querySelector('.stok-besar'), z = p.querySelector('[data-a="zoom"]');
+      if (img) img.onclick = z.onclick = function () { A.zoomPoster(g.image); };
+      p.querySelector('[data-a="pakai"]').onclick = function () {
+        p.close(); ov.close();
+        kirim('Memasang ke jadwal...', 'kal.isi', { tanggal: tgl, jenis: 'POSTER', ref: id });
+      };
+    }).catch(function (e) { A.toast(e.message, 'err'); });
+  }
+
   /* Stok ditampilkan sebagai kartu bergambar agar mudah dipilih */
   function formStok(ov, f, tgl) {
     if (!D.stok.length) { f.innerHTML = '<p>Belum ada poster disetujui yang menganggur.</p>'; return; }
@@ -195,9 +211,7 @@
     Promise.all(antre).then(gagal).catch(gagal);
     f.onclick = function (e) {
       var k = e.target.closest('[data-id]'); if (!k) return;
-      var id = k.getAttribute('data-id');
-      ov.close();
-      kirim('Memasang ke jadwal...', 'kal.isi', { tanggal: tgl, jenis: 'POSTER', ref: id });
+      pratinjauStok(ov, k.getAttribute('data-id'), tgl);
     };
   }
   function formUnggah(ov, f, tgl) {

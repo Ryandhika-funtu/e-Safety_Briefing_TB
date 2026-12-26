@@ -914,7 +914,7 @@
   }
 
   var VIEWS = { analytic: viewAnalytic, dashboard: viewDashboard, sbs: viewSbs, ingest: viewIngest, topik: viewTopik, poster: viewPoster, riwayat: viewRiwayat, fonnte: viewFonnte, pengaturan: viewPengaturan, users: viewUsers, log: viewLog, profil: viewProfil };
-  window.ESB = { api: api, busy: busy, toast: toast, openModal: openModal, confirmBox: confirmBox, esc: esc, can: can, bisaPeriksa: bisaPeriksa, go: go, openGen: openGen, VIEWS: VIEWS, view: function () { return S.view; } };
+  window.ESB = { api: api, busy: busy, toast: toast, openModal: openModal, confirmBox: confirmBox, esc: esc, can: can, bisaPeriksa: bisaPeriksa, go: go, openGen: openGen, zoomPoster: zoomPoster, VIEWS: VIEWS, view: function () { return S.view; } };
 
   /* ---------------- boot ---------------- */
   document.addEventListener('DOMContentLoaded', function () {
