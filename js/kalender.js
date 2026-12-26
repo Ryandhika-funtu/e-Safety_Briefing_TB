@@ -90,13 +90,18 @@
     for (var i = 0; i < geser; i++) sel += '<div></div>';
     for (var h = 1; h <= jml; h++) {
       var t = bulan + '-' + (h < 10 ? '0' : '') + h, s = slot(t), st = status(s), lewat = t < D.hariIni;
-      sel += '<button class="kc s-' + (lewat ? 'lewat' : st[0]) + (t === D.hariIni ? ' ini' : '') + '" data-k="hari" data-t="' + t + '"' + (lewat ? ' disabled' : '') +
-        ' aria-label="' + label(t) + ', ' + (lewat ? 'sudah lewat' : st[1]) + '" style="--i:' + (geser + h - 1) + '">' +
-        '<span class="kc-gbr" data-th="' + esc(s && s.ref || '') + '"></span><span class="kc-tgl">' + h + '</span>' + (s && s.kunci ? '<span class="kc-kunci">&#128274;</span>' : '') +
-        (lewat ? '' : s ? '<span class="kc-judul">' + esc(s.judul || '(tanpa judul)') + '</span><span class="kc-st">' + st[1] + '</span>' : '<span class="kc-plus">+</span>') + '</button>';
+      /* Tanggal lewat tetap menampilkan riwayatnya; poster bisa dibuka lagi */
+      var arsip = lewat && s && s.jenis === 'POSTER' && !s.hilang;
+      if (lewat && s && !selesai(s) && s.status !== 'Gagal') st = ['lewat', 'Tidak terkirim'];
+      var warna = !lewat ? st[0] : s ? st[0] + ' lalu' : 'lewat';
+      sel += '<button class="kc s-' + warna + (t === D.hariIni ? ' ini' : '') + '" data-k="' + (lewat ? 'arsip' : 'hari') + '" data-t="' + t + '"' + (lewat && !arsip ? ' disabled' : '') +
+        ' aria-label="' + label(t) + ', ' + (lewat && !s ? 'sudah lewat' : st[1]) + '" style="--i:' + (geser + h - 1) + '">' +
+        '<span class="kc-gbr" data-th="' + esc(s && s.ref || '') + '"></span><span class="kc-tgl">' + h + '</span>' + (s && s.kunci && !lewat ? '<span class="kc-kunci">&#128274;</span>' : '') +
+        (s ? '<span class="kc-judul">' + esc(s.judul || '(tanpa judul)') + '</span><span class="kc-st">' + st[1] + '</span>' : lewat ? '' : '<span class="kc-plus">+</span>') + '</button>';
     }
+    var bulanAwal = D.slot.reduce(function (m, x) { var b = String(x.tanggal).slice(0, 7); return b < m ? b : m; }, D.hariIni.slice(0, 7));
     return '<div class="kal-wrap">' +
-      '<div class="kh"><div class="kh-atas"><button class="kh-btn" data-k="bln" data-n="-1" aria-label="Bulan sebelumnya"' + (bulan <= D.hariIni.slice(0, 7) ? ' disabled' : '') + '>&#8249;</button>' +
+      '<div class="kh"><div class="kh-atas"><button class="kh-btn" data-k="bln" data-n="-1" aria-label="Bulan sebelumnya"' + (bulan <= bulanAwal ? ' disabled' : '') + '>&#8249;</button>' +
       '<h2>' + BLN[Number(bulan.slice(5)) - 1] + ' ' + bulan.slice(0, 4) + '</h2><button class="kh-btn" data-k="bln" data-n="1" aria-label="Bulan berikutnya">&#8250;</button>' +
       '<button class="kh-btn kh-ini" data-k="hari" data-t="' + D.hariIni + '">Hari ini</button></div>' + ringkas() +
       '<div class="kh-auto"><div><b>Kirim otomatis 06.00 sampai 07.00</b><small>' + (D.aktif ? 'Aktif' : 'Mati') + ' &middot; ' + (D.live ? 'pesan benar-benar terkirim' : 'mode simulasi') + ' &middot; stok cadangan ' + D.stok.length + '</small></div>' +
@@ -141,7 +146,7 @@
     });
   }
   function foto() {
-    var ids = D.slot.filter(function (s) { return s.jenis === 'POSTER' && s.fileId; }).map(function (s) { return s.ref; });
+    var ids = D.slot.filter(function (s) { return s.jenis === 'POSTER' && s.fileId && (s.tanggal >= D.hariIni || s.tanggal.slice(0, 7) === bulan); }).map(function (s) { return s.ref; });
     ids.forEach(function (id) { if (TH[id]) pasang(id); });
     var kurang = ids.filter(function (id) { return !TH[id] && !diminta[id]; });
     kurang.forEach(function (id) { diminta[id] = 1; });
@@ -245,6 +250,7 @@
         var b = e.target.closest('[data-k]'); if (!b) return;
         var k = b.getAttribute('data-k'), t = b.getAttribute('data-t');
         if (k === 'hari') bukaHari(t, b.classList.contains('kc') ? b : EL.querySelector('.kc[data-t="' + t + '"]'));
+        if (k === 'arsip') A.openGen(slot(t).ref);
         if (k === 'kembali') tutupHari();
         if (k === 'geser') geserHari(t);
         if (k === 'bln') gantiBulan(Number(b.getAttribute('data-n')));
