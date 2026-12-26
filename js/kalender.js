@@ -68,7 +68,7 @@
     var menit = Math.max(0, Math.round((q.reset - Date.now()) / 60000));
     var ada = q.terpakai !== null, sisa = ada ? Math.max(0, q.batas - q.terpakai) : 0, persen = ada ? Math.min(100, Math.round(q.terpakai / q.batas * 100)) : 0;
     var keadaan = q.status === 'HABIS' ? ['habis', ada && sisa > 0 ? 'Diblokir Cloudflare' : 'Kuota habis'] : q.status === 'AKTIF' ? (ada && persen >= 80 ? ['tipis', 'Hampir habis'] : ['aktif', 'Bisa dipakai']) : ['galat', 'Tidak bisa dicek'];
-    return '<div class="kq-atas"><b>Kuota AI Cloudflare</b><span class="kq-st ' + keadaan[0] + '">' + keadaan[1] + '</span></div>' +
+    return '<div class="kq-atas"><b>Kuota AI Cloudflare' + (q.sementara ? ' (akun sementara)' : '') + '</b><span class="kq-st ' + keadaan[0] + '">' + keadaan[1] + '</span></div>' +
       (ada ? '<div class="kq-bar ' + keadaan[0] + '"><i style="width:' + persen + '%"></i></div><div class="kq-angka">Sisa <b>' + angka(sisa) + '</b> dari ' + angka(q.batas) + ' neuron (terpakai ' + angka(q.terpakai) + ')</div>'
         : '<div class="kq-angka">' + (q.izin ? 'Angka pemakaian belum tersedia.' : 'Angka sisa belum bisa dibaca. Token Cloudflare perlu izin Account Analytics: Read.') + '</div>') +
       '<small>Reset ' + jam.replace(' pukul ', ' ').replace(',', ' pukul') + ' WIB, ' + Math.floor(menit / 60) + ' jam ' + (menit % 60) + ' menit lagi</small>' +
