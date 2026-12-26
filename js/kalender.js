@@ -4,6 +4,7 @@
   var HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
   var BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
   var D = null, EL = null, bulan = '', pilih = null, tetap = false, TH = {}, diminta = {};
+  var KUOTA = null, kuotaWaktu = 0;
 
   function tambah(tgl, n) { var d = new Date(tgl + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
   function hariKe(tgl) { return new Date(tgl + 'T12:00:00Z').getUTCDay(); }
@@ -60,6 +61,29 @@
     return '<div class="kh-ringkas"><span>7 hari ke depan</span><i class="s-siap"><b>' + n.siap + '</b> siap</i><i class="s-cek"><b>' + n.cek + '</b> perlu dicek</i><i class="s-kosong"><b>' + n.kosong + '</b> kosong</i></div>';
   }
 
+  /* Kuota AI Cloudflare: sisa neuron dan jam reset menurut waktu Jakarta */
+  function angka(n) { return Number(n).toLocaleString('id-ID'); }
+  function kuotaHTML(q) {
+    var jam = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'long', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(q.reset));
+    var menit = Math.max(0, Math.round((q.reset - Date.now()) / 60000));
+    var ada = q.terpakai !== null, sisa = ada ? Math.max(0, q.batas - q.terpakai) : 0, persen = ada ? Math.min(100, Math.round(q.terpakai / q.batas * 100)) : 0;
+    var keadaan = q.status === 'HABIS' ? ['habis', ada && sisa > 0 ? 'Diblokir Cloudflare' : 'Kuota habis'] : q.status === 'AKTIF' ? (ada && persen >= 80 ? ['tipis', 'Hampir habis'] : ['aktif', 'Bisa dipakai']) : ['galat', 'Tidak bisa dicek'];
+    return '<div class="kq-atas"><b>Kuota AI Cloudflare</b><span class="kq-st ' + keadaan[0] + '">' + keadaan[1] + '</span></div>' +
+      (ada ? '<div class="kq-bar ' + keadaan[0] + '"><i style="width:' + persen + '%"></i></div><div class="kq-angka">Sisa <b>' + angka(sisa) + '</b> dari ' + angka(q.batas) + ' neuron (terpakai ' + angka(q.terpakai) + ')</div>'
+        : '<div class="kq-angka">' + (q.izin ? 'Angka pemakaian belum tersedia.' : 'Angka sisa belum bisa dibaca. Token Cloudflare perlu izin Account Analytics: Read.') + '</div>') +
+      '<small>Reset ' + jam.replace(' pukul ', ' ').replace(',', ' pukul') + ' WIB, ' + Math.floor(menit / 60) + ' jam ' + (menit % 60) + ' menit lagi</small>' +
+      (q.status === 'HABIS' && ada && sisa > 0 ? '<small>Cloudflare menolak permintaan walaupun pemakaian hari ini masih di bawah batas.</small>' : '');
+  }
+  function isiKuota() {
+    var el = EL.querySelector('#kuota'); if (!el) return;
+    if (KUOTA) el.innerHTML = kuotaHTML(KUOTA);
+    if (Date.now() - kuotaWaktu < 300000) return;
+    kuotaWaktu = Date.now();
+    A.api('kuota.get').then(function (q) {
+      KUOTA = q; var x = EL.querySelector('#kuota'); if (x) x.innerHTML = kuotaHTML(q);
+    }).catch(function () { kuotaWaktu = 0; var x = EL.querySelector('#kuota'); if (x && !KUOTA) x.innerHTML = '<div class="kq-angka">Kuota belum bisa dimuat.</div>'; });
+  }
+
   function viewBulan() {
     var awal = bulan + '-01', geser = (hariKe(awal) + 6) % 7, sel = '';
     var jml = new Date(Date.UTC(Number(bulan.slice(0, 4)), Number(bulan.slice(5)), 0)).getUTCDate();
@@ -77,6 +101,7 @@
       '<button class="kh-btn kh-ini" data-k="hari" data-t="' + D.hariIni + '">Hari ini</button></div>' + ringkas() +
       '<div class="kh-auto"><div><b>Kirim otomatis 06.00 sampai 07.00</b><small>' + (D.aktif ? 'Aktif' : 'Mati') + ' &middot; ' + (D.live ? 'pesan benar-benar terkirim' : 'mode simulasi') + ' &middot; stok cadangan ' + D.stok.length + '</small></div>' +
       (A.can('admin') ? '<button class="saklar' + (D.aktif ? ' on' : '') + '" data-k="auto" role="switch" aria-checked="' + !!D.aktif + '" aria-label="Kirim otomatis"><span></span></button>' : '') + '</div></div>' +
+      '<div class="kq" id="kuota"><div class="kq-angka">Memuat kuota AI...</div></div>' +
       '<div class="kg"><div class="kg-hari"><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span><span>Min</span></div><div class="kg-sel">' + sel + '</div></div>' +
       '<div class="kal-legenda"><i class="s-kosong">Kosong</i><i class="s-cek">Perlu disetujui</i><i class="s-siap">Siap kirim</i><i class="s-kirim">Terkirim</i><i class="s-gagal">Gagal</i></div></div>';
   }
@@ -108,6 +133,7 @@
   function gambar() {
     EL.innerHTML = pilih ? viewHari() : viewBulan();
     foto();
+    isiKuota();
   }
   function pasang(id) {
     Array.prototype.forEach.call(EL.querySelectorAll('[data-th="' + id + '"]'), function (el) {
