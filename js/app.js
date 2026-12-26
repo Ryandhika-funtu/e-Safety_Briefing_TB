@@ -484,6 +484,24 @@
      ===================================================================== */
   /* Verifikator, editor, dan admin boleh memeriksa, mengedit teks, menyetujui, dan mengunci. */
   function bisaPeriksa() { return can('editor') || S.user.role === 'verifikator'; }
+  /* Poster layar penuh: ketuk gambar untuk beralih antara pas layar dan ukuran besar */
+  function zoomPoster(src) {
+    var z = document.createElement('div');
+    z.className = 'zoom-layar';
+    z.innerHTML = '<button class="zoom-tutup" type="button" aria-label="Tutup">&times;</button><div class="zoom-isi"><img src="' + src + '" alt="Poster diperbesar"></div><div class="zoom-petunjuk">Ketuk poster untuk memperbesar atau mengecilkan</div>';
+    function tutup() { z.remove(); document.removeEventListener('keydown', tombol, true); }
+    function tombol(e) { if (e.key === 'Escape') { e.stopPropagation(); tutup(); } }
+    var isi = z.querySelector('.zoom-isi'), img = z.querySelector('img');
+    img.onclick = function (e) {
+      var r = img.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+      if (z.classList.toggle('besar')) { isi.scrollLeft = x * img.offsetWidth - isi.clientWidth / 2; isi.scrollTop = y * img.offsetHeight - isi.clientHeight / 2; }
+    };
+    isi.onclick = function (e) { if (e.target === isi) tutup(); };
+    z.querySelector('.zoom-tutup').onclick = tutup;
+    document.addEventListener('keydown', tombol, true);
+    document.body.appendChild(z);
+  }
+
   function genDetailHTML(g) {
     var locked = g.status === 'Terkirim';
     /* Poster yang sudah disetujui: hanya verifikator atau admin yang boleh mengubah */
@@ -496,7 +514,7 @@
     for (var n = 1; n <= jmlTip; n++) opsiTip += '<option value="' + n + '">Gambar tips ' + n + '</option>';
     var canApprove = cek && ['Draft', 'Menunggu Approval', 'Ditolak', 'Gagal Kirim'].indexOf(g.status) >= 0;
     var sim = S.pref.fonnteMode !== 'LIVE';
-    return '<div class="poster-wrap"><div>' + (g.image ? '<img class="poster-img" src="' + g.image + '" alt="Poster">' : '<div class="poster-empty">Belum ada gambar poster</div>') + '</div><div>' +
+    return '<div class="poster-wrap"><div>' + (g.image ? '<img class="poster-img" src="' + g.image + '" alt="Poster" title="Ketuk untuk memperbesar"><button class="btn-ghost btn-sm btn-zoom" type="button">&#128269; Perbesar</button>' : '<div class="poster-empty">Belum ada gambar poster</div>') + '</div><div>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">' + stBadge(g.status) + '<span class="badge">' + esc(g.nomor) + '</span><span class="badge">Poster untuk ' + esc(g.tanggal) + '</span><span class="badge">Dibuat ' + esc(g.dibuatPada || '-') + '</span><span class="badge badge-info">Gambar: ' + esc(g.gambarSumber || '-') + '</span></div>' +
       '<h3 style="color:var(--navy);margin-bottom:8px">' + esc(g.judul) + '</h3>' +
       '<dl class="kv"><dt>Sumber</dt><dd>' + esc(g.noSbs || '-') + '</dd><dt>Terkait lintas tahun</dt><dd>' + esc(g.terkait || '-') + '</dd><dt>Dibuat oleh</dt><dd>' + esc(g.dibuat || '-') + '</dd><dt>Disetujui oleh</dt><dd>' + esc(g.disetujui || '-') + '</dd>' +
@@ -534,6 +552,8 @@
     inp.click();
   }
   function bindGen(root, g, after) {
+    var gbr = root.querySelector('.poster-img'), tz = root.querySelector('.btn-zoom');
+    if (gbr && tz) gbr.onclick = tz.onclick = function () { zoomPoster(g.image); };
     root.onchange = function (e) {
       var t = e.target, tugas;
       if (t.hasAttribute('data-tplsel')) tugas = { id: g.id, templateId: t.value };
