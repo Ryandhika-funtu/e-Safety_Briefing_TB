@@ -74,15 +74,33 @@
       '<small>Reset ' + jam.replace(' pukul ', ' ').replace(',', ' pukul') + ' WIB, ' + Math.floor(menit / 60) + ' jam ' + (menit % 60) + ' menit lagi</small>' +
       (q.status === 'HABIS' && ada && sisa > 0 ? '<small>Cloudflare menolak permintaan walaupun pemakaian hari ini masih di bawah batas.</small>' : '');
   }
-  function isiKuota() {
-    var el = EL.querySelector('#kuota'); if (!el) return;
-    if (KUOTA) el.innerHTML = kuotaHTML(KUOTA);
-    if (Date.now() - kuotaWaktu < 300000) return;
-    kuotaWaktu = Date.now();
-    A.api('kuota.get').then(function (q) {
-      KUOTA = q; var x = EL.querySelector('#kuota'); if (x) x.innerHTML = kuotaHTML(q);
-    }).catch(function () { kuotaWaktu = 0; var x = EL.querySelector('#kuota'); if (x && !KUOTA) x.innerHTML = '<div class="kq-angka">Kuota belum bisa dimuat.</div>'; });
+  /* Kartu lengkap (data-kuota="penuh") dan keterangan singkat di bawah tombol (data-kuota="mini") */
+  function miniHTML(q) {
+    var dasar = 'Membuat teks dan gambar dengan AI memakai kuota Cloudflare.';
+    if (!q) return dasar;
+    var jam = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(q.reset));
+    if (q.status === 'HABIS') return '<b class="kq-merah">Kuota AI habis.</b> Kuota terisi lagi pukul ' + jam + ' WIB.';
+    if (q.terpakai === null) return dasar;
+    return 'Sisa kuota AI: <b>' + angka(Math.max(0, q.batas - q.terpakai)) + '</b> dari ' + angka(q.batas) + ' neuron. Setiap pembuatan teks atau gambar mengurangi kuota.';
   }
+  function lukisKuota() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-kuota]'), function (el) {
+      if (el.getAttribute('data-kuota') === 'mini') el.innerHTML = miniHTML(KUOTA);
+      else if (KUOTA) el.innerHTML = kuotaHTML(KUOTA);
+    });
+  }
+  function isiKuota() {
+    lukisKuota();
+    if (!document.querySelector('[data-kuota]') || Date.now() - kuotaWaktu < 300000) return;
+    kuotaWaktu = Date.now();
+    A.api('kuota.get').then(function (q) { KUOTA = q; lukisKuota(); }).catch(function () {
+      kuotaWaktu = 0;
+      if (!KUOTA) Array.prototype.forEach.call(document.querySelectorAll('[data-kuota="penuh"]'), function (x) { x.innerHTML = '<div class="kq-angka">Kuota belum bisa dimuat.</div>'; });
+    });
+  }
+  A.pasangKuota = isiKuota;
+  A.kuotaBaru = function () { kuotaWaktu = 0; isiKuota(); };
+  var MINI = '<div class="kq-mini" data-kuota="mini"></div>';
 
   function viewBulan() {
     var awal = bulan + '-01', geser = (hariKe(awal) + 6) % 7, sel = '';
@@ -106,7 +124,7 @@
       '<button class="kh-btn kh-ini" data-k="hari" data-t="' + D.hariIni + '">Hari ini</button></div>' + ringkas() +
       '<div class="kh-auto"><div><b>Kirim otomatis 06.00 sampai 07.00</b><small>' + (D.aktif ? 'Aktif' : 'Mati') + ' &middot; ' + (D.live ? 'pesan benar-benar terkirim' : 'mode simulasi') + ' &middot; stok cadangan ' + D.stok.length + '</small></div>' +
       (A.can('admin') ? '<button class="saklar' + (D.aktif ? ' on' : '') + '" data-k="auto" role="switch" aria-checked="' + !!D.aktif + '" aria-label="Kirim otomatis"><span></span></button>' : '') + '</div></div>' +
-      '<div class="kq" id="kuota"><div class="kq-angka">Memuat kuota AI...</div></div>' +
+      '<div class="kq" data-kuota="penuh"><div class="kq-angka">Memuat kuota AI...</div></div>' +
       '<div class="kg"><div class="kg-hari"><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span><span>Min</span></div><div class="kg-sel">' + sel + '</div></div>' +
       '<div class="kal-legenda"><i class="s-kosong">Kosong</i><i class="s-cek">Perlu disetujui</i><i class="s-siap">Siap kirim</i><i class="s-kirim">Terkirim</i><i class="s-gagal">Gagal</i></div></div>';
   }
@@ -122,7 +140,7 @@
     if (!s && edit) aksi = '<div class="kd-pilihan">' +
       '<button class="kt utama" data-p="ai"><em>&#10024;</em><b>Buat otomatis</b><small>AI menyusun teks dan gambar</small></button>' +
       '<button class="kt" data-p="stok"><em>&#128450;</em><b>Pakai stok</b><small>' + D.stok.length + ' poster disetujui</small></button>' +
-      '<button class="kt" data-p="unggah"><em>&#11014;</em><b>Unggah sendiri</b><small>Gambar dan caption Anda</small></button></div>';
+      '<button class="kt" data-p="unggah"><em>&#11014;</em><b>Unggah sendiri</b><small>Gambar dan caption Anda</small></button></div>' + MINI;
     else if (s) {
       if (s.jenis === 'POSTER' && !s.hilang) aksi += '<button class="kd-utama" data-k="lihat">' + (s.statusPoster === 'Disetujui' || selesai(s) ? 'Lihat poster' : 'Periksa dan setujui') + '</button>';
       if (!edit && A.bisaPeriksa() && !selesai(s)) aksi += '<div class="kd-kecil"><button data-k="kunci">' + (s.kunci ? 'Buka kunci' : 'Kunci') + '</button></div>';
@@ -162,13 +180,14 @@
   function formAI(ov, f, tgl) {
     f.innerHTML = '<p>Memuat daftar SBS...</p>';
     A.api('sbs.list').then(function (rows) {
-      f.innerHTML = '<div class="fg"><label>Topik</label><select id="kSbs"><option value="">Pilihkan otomatis</option>' + rows.filter(function (r) { return r.status === 'OK'; }).map(function (r) { return '<option value="' + esc(r.id) + '">' + esc((r.no || '-') + ' ' + r.judul) + '</option>'; }).join('') + '</select></div><button class="btn-accent btn-wide" id="kBuat">Buat poster</button>';
+      f.innerHTML = '<div class="fg"><label>Topik</label><select id="kSbs"><option value="">Pilihkan otomatis</option>' + rows.filter(function (r) { return r.status === 'OK'; }).map(function (r) { return '<option value="' + esc(r.id) + '">' + esc((r.no || '-') + ' ' + r.judul) + '</option>'; }).join('') + '</select></div><button class="btn-accent btn-wide" id="kBuat">Buat poster</button>' + MINI;
+      isiKuota();
       f.querySelector('#kBuat').onclick = function () {
         var id = f.querySelector('#kSbs').value;
         ov.close();
         A.busy('AI menyusun teks, gambar, dan poster. Mohon tunggu 1 sampai 3 menit...', A.api('gen.create', id ? { tipe: 'SBS', refId: id, tanggal: tgl } : { tipe: 'AUTO', tanggal: tgl }))
-          .then(function (g) { return kirim('Memasang ke jadwal...', 'kal.isi', { tanggal: tgl, jenis: 'POSTER', ref: g.id }).then(function (ok) { if (ok) A.openGen(g.id); }); })
-          .catch(function (e) { A.toast(e.message, 'err'); });
+          .then(function (g) { A.kuotaBaru(); return kirim('Memasang ke jadwal...', 'kal.isi', { tanggal: tgl, jenis: 'POSTER', ref: g.id }).then(function (ok) { if (ok) A.openGen(g.id); }); })
+          .catch(function (e) { A.kuotaBaru(); A.toast(e.message, 'err'); });
       };
     }).catch(function (e) { A.toast(e.message, 'err'); });
   }

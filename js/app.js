@@ -520,7 +520,7 @@
       '<dl class="kv"><dt>Sumber</dt><dd>' + esc(g.noSbs || '-') + '</dd><dt>Terkait lintas tahun</dt><dd>' + esc(g.terkait || '-') + '</dd><dt>Dibuat oleh</dt><dd>' + esc(g.dibuat || '-') + '</dd><dt>Disetujui oleh</dt><dd>' + esc(g.disetujui || '-') + '</dd>' +
       (g.waktuKirim ? '<dt>Waktu kirim</dt><dd>' + esc(g.waktuKirim) + '</dd>' : '') + (g.catatan ? '<dt>Catatan</dt><dd>' + esc(g.catatan) + '</dd>' : '') + '</dl>' +
       (tahan && !locked ? '<div class="note warn mt">Poster sudah disetujui. Hanya verifikator atau admin yang dapat mengubahnya.</div>' : '') +
-      (bisaPeriksa() && !tahan ? '<details class="mt ubah"><summary>Ubah desain atau gambar</summary><div class="mt"><div class="section-hint" style="margin-bottom:6px">Desain (ganti desain tidak memakai kuota gambar AI)</div><div style="display:flex;gap:6px;flex-wrap:wrap">' + tpls + '</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' + (ed && cek ? '<button class="btn-ghost btn-sm" data-act="gutama">Buat ulang gambar utama</button><button class="btn-ghost btn-sm" data-act="gunggah">Unggah gambar utama</button><select data-tipsel><option value="">Buat ulang gambar tips...</option>' + opsiTip + '</select>' : '') + '</div></div></details>' : '') +
+      (bisaPeriksa() && !tahan ? '<details class="mt ubah"><summary>Ubah desain atau gambar</summary><div class="mt"><div class="section-hint" style="margin-bottom:6px">Desain (ganti desain tidak memakai kuota gambar AI)</div><div style="display:flex;gap:6px;flex-wrap:wrap">' + tpls + '</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' + (ed && cek ? '<button class="btn-ghost btn-sm" data-act="gutama">Buat ulang gambar utama</button><button class="btn-ghost btn-sm" data-act="gunggah">Unggah gambar utama</button><select data-tipsel><option value="">Buat ulang gambar tips...</option>' + opsiTip + '</select>' : '') + '</div>' + (ed && cek ? '<div class="kq-mini" data-kuota="mini"></div>' : '') + '</div></details>' : '') +
       '<div class="mt" style="display:flex;gap:8px;flex-wrap:wrap">' +
       (cek ? '<button class="btn-ghost btn-sm" data-act="edit">Edit teks</button>' : '') +
       (canApprove ? '<button class="btn-ok btn-sm" data-act="approve">Setujui</button><button class="btn-outline-danger btn-sm" data-act="reject">Tolak</button>' : '') +
@@ -559,13 +559,14 @@
       if (t.hasAttribute('data-tplsel')) tugas = { id: g.id, templateId: t.value };
       else if (t.hasAttribute('data-tipsel') && t.value) tugas = { id: g.id, regenImage: true, gambarMode: 'tip:' + t.value };
       else return;
-      busy('Merender ulang poster...', api('gen.rerender', tugas)).then(function (ng) { if (ng) after(ng); }).catch(function (er) { toast(er.message, 'err'); });
+      busy('Merender ulang poster...', api('gen.rerender', tugas)).then(function (ng) { if (ng) after(ng); if (tugas.regenImage) kuotaBaru(); }).catch(function (er) { toast(er.message, 'err'); });
     };
+    if (window.ESB.pasangKuota) window.ESB.pasangKuota();
     root.onclick = function (e) {
       var b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
       var a = b.dataset.act;
       var run = function (txt, p) { return busy(txt, p).then(function (ng) { if (ng) after(ng); }).catch(function (er) { toast(er.message, 'err'); }); };
-      var ganti = function (mode) { return run('Mengganti gambar dan merender ulang...', api('gen.rerender', { id: g.id, regenImage: true, gambarMode: mode })); };
+      var ganti = function (mode) { return run('Mengganti gambar dan merender ulang...', api('gen.rerender', { id: g.id, regenImage: true, gambarMode: mode })).then(kuotaBaru); };
       if (a === 'gutama') return ganti('utama');
       if (a === 'gunggah') return pilihGambar(function (uri) { ganti('unggah:' + uri); });
       if (a === 'edit') return openGenEdit(g, after);
@@ -615,6 +616,7 @@
     if (S.view === 'kalender' && window.ESB.segarkanKalender) return window.ESB.segarkanKalender();
     if (S.view === 'riwayat' || S.view === 'dashboard') go(S.view);
   }
+  function kuotaBaru() { if (window.ESB.kuotaBaru) window.ESB.kuotaBaru(); }
   var sedangBuka = false;
   function openGen(id, sesudah) {
     /* Tanda memuat muncul sejak klik pertama; klik ulang selama memuat diabaikan */
@@ -649,13 +651,13 @@
       var tpls = res[2];
       var pre = S.posterPre || {}; S.posterPre = null;
       var src = pre.tipe || 'AUTO';
-      el.innerHTML = '<div class="grid-2-1 stack"><div class="section-card"><div class="section-title">' + ic('poster') + ' Pengaturan poster</div><div class="form-grid mt">' +
+      el.innerHTML = '<div class="kq" data-kuota="penuh"><div class="kq-angka">Memuat kuota AI...</div></div><div class="grid-2-1 stack"><div class="section-card"><div class="section-title">' + ic('poster') + ' Pengaturan poster</div><div class="form-grid mt">' +
         '<div class="fg"><label>Sumber konten</label><div class="seg" id="srcSeg"><button data-s="AUTO">Otomatis</button><button data-s="SBS">Pilih SBS</button><button data-s="TOPIK">Pilih topik custom</button></div><div class="help" id="srcHelp"></div></div>' +
         '<div class="fg hidden" id="gSbs"><label>SBS sumber</label><select id="selSbs">' + sbs.map(function (s) { return '<option value="' + esc(s.id) + '" ' + (pre.refId === s.id ? 'selected' : '') + '>' + esc((s.no || '-') + ' (' + s.tahun + ') ' + s.judul) + '</option>'; }).join('') + '</select></div>' +
         '<div class="fg hidden" id="gTopik"><label>Topik custom</label><select id="selTopik">' + topik.map(function (t) { return '<option value="' + esc(t.id) + '" ' + (pre.refId === t.id ? 'selected' : '') + '>' + esc(t.judul + ' [' + t.status + ']') + '</option>'; }).join('') + '</select></div>' +
         '<div class="fg"><label>Desain</label><select id="selTpl"><option value="">Acak (tidak berulang dalam bulan yang sama)</option>' + tpls.map(function (t) { return '<option value="' + esc(t.id) + '">' + esc(t.id + ' ' + t.nama) + '</option>'; }).join('') + '</select></div>' +
         '<div class="fg c6"><label>Tanggal poster</label><input type="date" id="selDate"></div></div>' +
-        '<div class="mt"><button class="btn-accent" id="btnGen">Buat poster</button></div></div>' +
+        '<div class="mt"><button class="btn-accent" id="btnGen">Buat poster</button><div class="kq-mini" data-kuota="mini"></div></div></div>' +
         '<div class="section-card" id="resCard"><div class="section-title">Hasil</div><div class="poster-empty mt">Poster akan tampil di sini setelah dibuat. Proses biasanya 1 sampai 3 menit.</div></div></div>';
       $('#selDate').value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
       var helps = { AUTO: 'Sistem memilih topik custom berstatus Antri (prioritas tertinggi), atau SBS yang belum dipakai dalam beberapa hari terakhir dengan bobot lebih besar untuk risiko High.', SBS: 'Poster disusun dari SBS yang Anda pilih, dengan pembanding dari SBS terkait tahun lain.', TOPIK: 'Poster disusun dari deskripsi topik custom Anda.' };
@@ -666,6 +668,7 @@
         $('#srcHelp').textContent = helps[s];
       }
       setSrc(src);
+      if (window.ESB.pasangKuota) window.ESB.pasangKuota();
       $('#srcSeg').onclick = function (e) { var b = e.target.closest('button'); if (b) setSrc(b.dataset.s); };
       $('#btnGen').onclick = function () {
         var params = { tipe: src, templateId: $('#selTpl').value, tanggal: $('#selDate').value };
@@ -677,7 +680,8 @@
           var rc = $('#resCard');
           function draw(x) { g = x; rc.innerHTML = '<div class="section-title">Hasil</div><div class="mt" id="gBody2">' + genDetailHTML(g) + '</div>'; bindGen($('#gBody2'), g, draw); }
           draw(g);
-        }).catch(function (e) { toast(e.message, 'err'); });
+          kuotaBaru();
+        }).catch(function (e) { toast(e.message, 'err'); kuotaBaru(); });
       };
     });
   }
