@@ -64,7 +64,7 @@
       ov.querySelector('[data-close]').addEventListener('click', function () { resolve(false); });
     });
   }
-  function can(role) { var L = { viewer: 1, editor: 2, admin: 3 }; return (L[S.user.role] || 0) >= L[role]; }
+  function can(role) { var L = { viewer: 1, verifikator: 1, editor: 2, admin: 3 }; return (L[S.user.role] || 0) >= L[role]; }
   function spin(btn, on) { if (on) { btn.dataset.h = btn.innerHTML; btn.innerHTML = '<span class="spinner"></span>'; btn.disabled = true; } else { btn.innerHTML = btn.dataset.h; btn.disabled = false; } }
 
   var STATUS_BADGE = { 'Draft': '', 'Menunggu Approval': 'badge-warn', 'Disetujui': 'badge-info', 'Ditolak': 'badge-danger', 'Terkirim': 'badge-ok', 'Simulasi Terkirim': 'badge-sim', 'Gagal Render': 'badge-danger', 'Gagal Kirim': 'badge-danger' };
@@ -482,24 +482,27 @@
   /* =====================================================================
      POSTER: detail bersama (generator dan riwayat)
      ===================================================================== */
+  /* Verifikator, editor, dan admin boleh memeriksa, mengedit teks, menyetujui, dan mengunci. */
+  function bisaPeriksa() { return can('editor') || S.user.role === 'verifikator'; }
   function genDetailHTML(g) {
     var locked = g.status === 'Terkirim';
     var ed = can('editor') && !locked;
-    var tpls = '<select data-tplsel ' + (ed ? '' : 'disabled') + '>' + (S.tpls || []).map(function (t) { return '<option value="' + esc(t.id) + '" ' + (String(t.id) === String(g.template) ? 'selected' : '') + '>' + esc(t.id + ' ' + t.nama) + '</option>'; }).join('') + '</select>';
+    var cek = bisaPeriksa() && !locked;
+    var tpls = '<select data-tplsel ' + (cek ? '' : 'disabled') + '>' + (S.tpls || []).map(function (t) { return '<option value="' + esc(t.id) + '" ' + (String(t.id) === String(g.template) ? 'selected' : '') + '>' + esc(t.id + ' ' + t.nama) + '</option>'; }).join('') + '</select>';
     var jmlTip = ((g.konten || {}).tips || []).length, opsiTip = '';
     for (var n = 1; n <= jmlTip; n++) opsiTip += '<option value="' + n + '">Gambar tips ' + n + '</option>';
-    var canApprove = ed && ['Draft', 'Menunggu Approval', 'Ditolak', 'Gagal Kirim'].indexOf(g.status) >= 0;
+    var canApprove = cek && ['Draft', 'Menunggu Approval', 'Ditolak', 'Gagal Kirim'].indexOf(g.status) >= 0;
     var sim = S.pref.fonnteMode !== 'LIVE';
     return '<div class="poster-wrap"><div>' + (g.image ? '<img class="poster-img" src="' + g.image + '" alt="Poster">' : '<div class="poster-empty">Belum ada gambar poster</div>') + '</div><div>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">' + stBadge(g.status) + '<span class="badge">' + esc(g.nomor) + '</span><span class="badge">Poster untuk ' + esc(g.tanggal) + '</span><span class="badge">Dibuat ' + esc(g.dibuatPada || '-') + '</span><span class="badge badge-info">Gambar: ' + esc(g.gambarSumber || '-') + '</span></div>' +
       '<h3 style="color:var(--navy);margin-bottom:8px">' + esc(g.judul) + '</h3>' +
       '<dl class="kv"><dt>Sumber</dt><dd>' + esc(g.noSbs || '-') + '</dd><dt>Terkait lintas tahun</dt><dd>' + esc(g.terkait || '-') + '</dd><dt>Dibuat oleh</dt><dd>' + esc(g.dibuat || '-') + '</dd><dt>Disetujui oleh</dt><dd>' + esc(g.disetujui || '-') + '</dd>' +
       (g.waktuKirim ? '<dt>Waktu kirim</dt><dd>' + esc(g.waktuKirim) + '</dd>' : '') + (g.catatan ? '<dt>Catatan</dt><dd>' + esc(g.catatan) + '</dd>' : '') + '</dl>' +
-      (can('editor') ? '<details class="mt ubah"><summary>Ubah desain atau gambar</summary><div class="mt"><div class="section-hint" style="margin-bottom:6px">Desain (ganti desain tidak memakai kuota gambar AI)</div><div style="display:flex;gap:6px;flex-wrap:wrap">' + tpls + '</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' + (ed ? '<button class="btn-ghost btn-sm" data-act="gutama">Buat ulang gambar utama</button><button class="btn-ghost btn-sm" data-act="gunggah">Unggah gambar utama</button><select data-tipsel><option value="">Buat ulang gambar tips...</option>' + opsiTip + '</select>' : '') + '</div></div></details>' : '') +
+      (bisaPeriksa() ? '<details class="mt ubah"><summary>Ubah desain atau gambar</summary><div class="mt"><div class="section-hint" style="margin-bottom:6px">Desain (ganti desain tidak memakai kuota gambar AI)</div><div style="display:flex;gap:6px;flex-wrap:wrap">' + tpls + '</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' + (ed ? '<button class="btn-ghost btn-sm" data-act="gutama">Buat ulang gambar utama</button><button class="btn-ghost btn-sm" data-act="gunggah">Unggah gambar utama</button><select data-tipsel><option value="">Buat ulang gambar tips...</option>' + opsiTip + '</select>' : '') + '</div></div></details>' : '') +
       '<div class="mt" style="display:flex;gap:8px;flex-wrap:wrap">' +
-      (ed ? '<button class="btn-ghost btn-sm" data-act="edit">Edit teks</button>' : '') +
+      (cek ? '<button class="btn-ghost btn-sm" data-act="edit">Edit teks</button>' : '') +
       (canApprove ? '<button class="btn-ok btn-sm" data-act="approve">Setujui</button><button class="btn-outline-danger btn-sm" data-act="reject">Tolak</button>' : '') +
-      (ed && g.status === 'Disetujui' ? '<button class="btn-ghost btn-sm" data-act="unapprove">Batalkan persetujuan</button>' : '') +
+      (cek && g.status === 'Disetujui' ? '<button class="btn-ghost btn-sm" data-act="unapprove">Batalkan persetujuan</button>' : '') +
       (ed && g.fileId && ['Terkirim', 'Simulasi Terkirim'].indexOf(g.status) < 0 ? '<button class="btn-accent btn-sm" data-act="send">' + (sim ? 'Kirim (simulasi)' : 'Kirim ke WhatsApp') + '</button>' : '') +
       (g.image ? '<a download="' + esc(g.nomor) + '.jpg" href="' + g.image + '"><button class="btn-ghost btn-sm" type="button">Unduh poster</button></a>' : '') +
       (g.link ? '<a href="' + esc(g.link) + '" target="_blank" rel="noopener"><button class="btn-ghost btn-sm" type="button">Buka di Drive</button></a>' : '') +
@@ -816,7 +819,7 @@
   function viewUsers(el) {
     return api('users.list').then(function (rows) {
       el.innerHTML = '<div class="section-card"><div class="section-toolbar"><div class="section-title">' + ic('users') + ' Kelola User</div><button class="btn-accent" data-act="add">+ Tambah user</button></div>' +
-        '<div class="note"><b>Admin</b>: semua menu. <b>Editor</b>: upload, topik, buat poster, approve, kirim. <b>Viewer</b>: hanya melihat.</div>' +
+        '<div class="note"><b>Admin</b>: semua menu. <b>Editor</b>: upload, topik, buat poster, approve, kirim. <b>Verifikator</b>: memeriksa, edit teks, setujui/tolak, kunci jadwal. <b>Viewer</b>: hanya melihat.</div>' +
         '<div class="table-container"><table><thead><tr><th>Username</th><th>Nama</th><th>Peran</th><th>Status</th><th>Login terakhir</th><th></th></tr></thead><tbody>' +
         rows.map(function (u) { return '<tr><td class="cell-main">' + esc(u.username) + '</td><td>' + esc(u.nama) + '</td><td>' + esc(u.role) + '</td><td>' + (u.status === 'Aktif' ? '<span class="badge badge-ok">Aktif</span>' : '<span class="badge badge-danger">Nonaktif</span>') + '</td><td class="nw">' + esc(u.login || '-') + '</td><td><div class="row-actions"><button class="btn-ghost btn-sm" data-act="edit" data-u="' + esc(u.username) + '">Ubah</button>' + (u.username !== S.user.username ? '<button class="btn-outline-danger btn-sm" data-act="del" data-u="' + esc(u.username) + '">Hapus</button>' : '') + '</div></td></tr>'; }).join('') + '</tbody></table></div></div>';
       el.onclick = function (e) {
@@ -833,7 +836,7 @@
     var ov = openModal('<div class="modal-head"><h3>' + (isNew ? 'Tambah user' : 'Ubah user') + '</h3><button class="btn-x" data-close>&times;</button></div><div class="form-grid">' +
       '<div class="fg"><label>Username</label><input id="uU" value="' + esc(u.username) + '" ' + (isNew ? '' : 'readonly') + ' placeholder="huruf kecil, angka, titik, strip"></div>' +
       '<div class="fg"><label>Nama lengkap</label><input id="uN" value="' + esc(u.nama) + '"></div>' +
-      '<div class="fg c6"><label>Peran</label><select id="uR">' + ['admin', 'editor', 'viewer'].map(function (r) { return '<option ' + (r === u.role ? 'selected' : '') + '>' + r + '</option>'; }).join('') + '</select></div>' +
+      '<div class="fg c6"><label>Peran</label><select id="uR">' + ['admin', 'editor', 'verifikator', 'viewer'].map(function (r) { return '<option ' + (r === u.role ? 'selected' : '') + '>' + r + '</option>'; }).join('') + '</select></div>' +
       '<div class="fg c6"><label>Status</label><select id="uS">' + ['Aktif', 'Nonaktif'].map(function (r) { return '<option ' + (r === u.status ? 'selected' : '') + '>' + r + '</option>'; }).join('') + '</select></div>' +
       '<div class="fg"><label>' + (isNew ? 'Password awal (min 8 karakter)' : 'Password baru (kosongkan jika tidak diubah)') + '</label><input type="password" id="uP" autocomplete="new-password"></div></div>' +
       '<div class="modal-foot"><button class="btn-ghost" data-close>Batal</button><button class="btn-accent" id="uSave">Simpan</button></div>');
@@ -866,7 +869,7 @@
   }
 
   var VIEWS = { analytic: viewAnalytic, dashboard: viewDashboard, sbs: viewSbs, ingest: viewIngest, topik: viewTopik, poster: viewPoster, riwayat: viewRiwayat, fonnte: viewFonnte, pengaturan: viewPengaturan, users: viewUsers, log: viewLog, profil: viewProfil };
-  window.ESB = { api: api, busy: busy, toast: toast, openModal: openModal, confirmBox: confirmBox, esc: esc, can: can, go: go, openGen: openGen, VIEWS: VIEWS, view: function () { return S.view; } };
+  window.ESB = { api: api, busy: busy, toast: toast, openModal: openModal, confirmBox: confirmBox, esc: esc, can: can, bisaPeriksa: bisaPeriksa, go: go, openGen: openGen, VIEWS: VIEWS, view: function () { return S.view; } };
 
   /* ---------------- boot ---------------- */
   document.addEventListener('DOMContentLoaded', function () {

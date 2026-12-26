@@ -95,6 +95,7 @@
       '<button class="kt" data-p="unggah"><em>&#11014;</em><b>Unggah sendiri</b><small>Gambar dan caption Anda</small></button></div>';
     else if (s) {
       if (s.jenis === 'POSTER' && !s.hilang) aksi += '<button class="kd-utama" data-k="lihat">' + (s.statusPoster === 'Disetujui' || selesai(s) ? 'Lihat poster' : 'Periksa dan setujui') + '</button>';
+      if (!edit && A.bisaPeriksa() && !selesai(s)) aksi += '<div class="kd-kecil"><button data-k="kunci">' + (s.kunci ? 'Buka kunci' : 'Kunci') + '</button></div>';
       if (edit && !selesai(s)) aksi += '<div class="kd-kecil"><button data-k="ganti">Ganti isi</button><button data-k="atur">Pindahkan</button><button data-k="kunci">' + (s.kunci ? 'Buka kunci' : 'Kunci') + '</button><button class="bahaya" data-k="hapus">Kosongkan</button></div>';
     }
     return '<div class="kal-wrap kd"><button class="kd-kembali" data-k="kembali">&#8249; Kalender</button><div class="kp-pita">' + pita + '</div>' +
