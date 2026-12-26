@@ -530,3 +530,20 @@ th { background: #eaf2ff; color: #1e3a8a; }
 
 .kq-mini { font-size: 12px; line-height: 1.5; color: #5b6b82; text-align: center; margin-top: 8px; }
 .kq-mini b { color: #0b2447; } .kq-mini .kq-merah { color: #b91c1c; }
+
+/* ---------- pratinjau desain ---------- */
+.pv-layar { position: fixed; inset: 0; z-index: 10040; background: rgba(0, 16, 32, .94); display: flex; flex-direction: column; animation: fade .15s; }
+.pv-atas { display: flex; gap: 8px; align-items: center; justify-content: center; padding: 10px; }
+.pv-pilih { max-width: 340px; flex: 1; padding: 9px 12px; border-radius: 10px; border: 0; }
+.pv-nav { width: 40px; height: 40px; flex: none; border: 0; border-radius: 50%; background: #fff; color: #06243f; font-size: 24px; line-height: 1; cursor: pointer; }
+.pv-isi { flex: 1; min-height: 0; overflow: auto; display: flex; position: relative; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.pv-status { position: absolute; top: 40%; left: 16px; right: 16px; text-align: center; color: #fff; }
+.pv-kertas { margin: auto; flex: none; position: relative; overflow: hidden; border-radius: 6px; background: #fff; }
+.pv-kertas iframe { width: 1132px; height: 1600px; border: 0; transform-origin: 0 0; position: absolute; top: 0; left: 0; }
+.pv-kaca { position: absolute; inset: 0; cursor: zoom-in; }
+.pv-bawah { padding: 8px 10px 12px; text-align: center; }
+.pv-ket { color: #cfe0f2; font-size: 12px; margin-bottom: 8px; }
+.pv-tombol { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.pv-tombol button { border: 0; border-radius: 10px; padding: 10px 16px; font-weight: 600; cursor: pointer; background: #fff; color: #06243f; }
+.pv-tombol .pv-pakai { background: #1565d8; color: #fff; }
+.pv-tombol .pv-pakai:disabled { opacity: .5; cursor: default; }
