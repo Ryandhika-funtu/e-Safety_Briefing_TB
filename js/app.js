@@ -560,19 +560,28 @@
   }
   function openGenEdit(g, after) {
     var k = g.konten || {}, tips = k.tips || [];
-    var rows = '';
-    for (var i = 0; i < 6; i++) rows += '<div class="tip-edit"><b>' + (i + 1) + '</b><input data-tj="' + i + '" placeholder="Judul tip" value="' + esc((tips[i] || {}).judul || '') + '"><textarea data-ti="' + i + '" rows="2" placeholder="Isi tip">' + esc((tips[i] || {}).isi || '') + '</textarea></div>';
+    var jml = tips.length, rows = '';
+    for (var i = 0; i < jml; i++) rows += '<div class="tip-edit"><b>' + (i + 1) + '</b><input data-tj="' + i + '" maxlength="44" placeholder="Judul tip" value="' + esc(tips[i].judul || '') + '"><div><textarea data-ti="' + i + '" maxlength="120" rows="3" placeholder="Isi tip">' + esc(tips[i].isi || '') + '</textarea><small class="hitung" data-th="' + i + '"></small></div></div>';
     var ov = openModal('<div class="modal-head"><h3>Edit teks poster</h3><button class="btn-x" data-close>&times;</button></div><div class="form-grid">' +
-      '<div class="fg"><label>Judul</label><input id="eJ" value="' + esc(k.judul) + '"></div>' +
-      '<div class="fg"><label>Background</label><textarea id="eB" rows="4">' + esc(k.background) + '</textarea></div>' +
-      '<div class="fg"><label>Maintenance tips</label>' + rows + '</div>' +
-      '<div class="fg"><label>Pesan penutup</label><input id="eP" value="' + esc(k.pesan_penutup) + '"></div>' +
+      '<div class="fg"><label>Judul</label><input id="eJ" maxlength="90" value="' + esc(k.judul) + '"></div>' +
+      '<div class="fg"><label>Background</label><textarea id="eB" maxlength="700" rows="4">' + esc(k.background) + '</textarea></div>' +
+      '<div class="fg"><label>Maintenance tips (' + jml + ' tip, sesuai desain poster)</label>' + rows + '</div>' +
+      '<div class="fg"><label>Pesan penutup</label><input id="eP" maxlength="130" value="' + esc(k.pesan_penutup) + '"></div>' +
       '<div class="fg"><label>Caption WhatsApp</label><textarea id="eC" rows="9">' + esc(g.caption) + '</textarea></div></div>' +
       '<div class="note warn mt">Mengubah teks akan merender ulang poster dan mengembalikan status ke Draft (perlu disetujui ulang). Pastikan fakta teknis sesuai dokumen sumber.</div>' +
       '<div class="modal-foot"><button class="btn-ghost" data-close>Batal</button><button class="btn-accent" id="eSave">Simpan dan render</button></div>', 'lg');
+    [].forEach.call(ov.querySelectorAll('[data-ti]'), function (el) {
+      var h = ov.querySelector('[data-th="' + el.getAttribute('data-ti') + '"]');
+      var hitung = function () { h.textContent = el.value.length + ' / 120 huruf'; h.classList.toggle('penuh', el.value.length >= 120); };
+      el.addEventListener('input', hitung); hitung();
+    });
     ov.querySelector('#eSave').onclick = function () {
       var tp = [];
-      for (var i = 0; i < 6; i++) { var j = ov.querySelector('[data-tj="' + i + '"]').value, s = ov.querySelector('[data-ti="' + i + '"]').value; if (j || s) tp.push({ judul: j, isi: s }); }
+      for (var i = 0; i < jml; i++) {
+        var j = ov.querySelector('[data-tj="' + i + '"]').value.trim(), s = ov.querySelector('[data-ti="' + i + '"]').value.trim();
+        if (!s) { toast('Isi tip ' + (i + 1) + ' belum diisi', 'err'); return; }
+        tp.push({ judul: j, isi: s });
+      }
       var payload = { id: g.id, konten: { judul: ov.querySelector('#eJ').value, background: ov.querySelector('#eB').value, tips: tp, pesan_penutup: ov.querySelector('#eP').value }, caption: ov.querySelector('#eC').value };
       ov.close();
       busy('Menyimpan dan merender ulang poster...', api('gen.update', payload)).then(after).catch(function (e) { toast(e.message, 'err'); });
