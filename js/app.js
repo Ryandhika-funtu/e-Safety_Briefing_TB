@@ -507,7 +507,7 @@
       (cek ? '<button class="btn-ghost btn-sm" data-act="edit">Edit teks</button>' : '') +
       (canApprove ? '<button class="btn-ok btn-sm" data-act="approve">Setujui</button><button class="btn-outline-danger btn-sm" data-act="reject">Tolak</button>' : '') +
       (cek && g.status === 'Disetujui' ? '<button class="btn-ghost btn-sm" data-act="unapprove">Batalkan persetujuan</button>' : '') +
-      (ed && g.fileId && ['Terkirim', 'Simulasi Terkirim'].indexOf(g.status) < 0 ? '<button class="btn-accent btn-sm" data-act="send">' + (sim ? 'Kirim (simulasi)' : 'Kirim ke WhatsApp') + '</button>' : '') +
+      (ed && g.fileId && g.status !== 'Terkirim' && !(sim && g.status === 'Simulasi Terkirim') ? '<button class="btn-accent btn-sm" data-act="send">' + (sim ? 'Kirim (simulasi)' : 'Kirim ke WhatsApp') + '</button>' : '') +
       (g.image ? '<a download="' + esc(g.nomor) + '.jpg" href="' + g.image + '"><button class="btn-ghost btn-sm" type="button">Unduh poster</button></a>' : '') +
       (g.link ? '<a href="' + esc(g.link) + '" target="_blank" rel="noopener"><button class="btn-ghost btn-sm" type="button">Buka di Drive</button></a>' : '') +
       (can('admin') ? '<button class="btn-outline-danger btn-sm right" data-act="del">Hapus</button>' : '') + '</div>' +
