@@ -501,3 +501,6 @@ th { background: #eaf2ff; color: #1e3a8a; }
 .kq-bar i { display: block; height: 100%; background: linear-gradient(90deg, #1d4ed8, #0ea5e9); }
 .kq-bar.tipis i { background: #f59e0b; } .kq-bar.habis i { background: #dc2626; }
 .kq-angka { font-size: 14px; } .kq small { color: #5b6b82; font-size: 12px; }
+
+/* Jarak antara isian dan tombol di bawahnya */
+.fg + .btn-wide, .fg + .btn-accent { margin-top: 16px; }
