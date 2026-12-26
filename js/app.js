@@ -615,8 +615,14 @@
     if (S.view === 'kalender' && window.ESB.segarkanKalender) return window.ESB.segarkanKalender();
     if (S.view === 'riwayat' || S.view === 'dashboard') go(S.view);
   }
+  var sedangBuka = false;
   function openGen(id, sesudah) {
-    ensureTpls().then(function () { return busy('Memuat poster...', api('gen.get', { id: id })); }).then(function (g) {
+    /* Tanda memuat muncul sejak klik pertama; klik ulang selama memuat diabaikan */
+    if (sedangBuka) return;
+    sedangBuka = true;
+    busy('Memuat poster...', Promise.all([ensureTpls(), api('gen.get', { id: id })])).then(function (r) {
+      var g = r[1];
+      sedangBuka = false;
       var ov = openModal('<div class="modal-head"><h3>Poster ' + esc(g.nomor) + '</h3><button class="btn-x" data-close>&times;</button></div><div id="gBody"></div>', 'xl');
       var body = ov.querySelector('#gBody');
       var berubah = false;
@@ -630,7 +636,7 @@
         if (sesudah) sesudah(); else if (berubah) segarkan();
       };
       $$('[data-close]', ov).forEach(function (b) { b.onclick = ov.close; });
-    }).catch(function (e) { toast(e.message, 'err'); });
+    }).catch(function (e) { sedangBuka = false; toast(e.message, 'err'); });
   }
 
   /* =====================================================================
