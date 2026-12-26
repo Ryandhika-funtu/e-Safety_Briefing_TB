@@ -172,10 +172,30 @@
       };
     }).catch(function (e) { A.toast(e.message, 'err'); });
   }
+  /* Stok ditampilkan sebagai kartu bergambar agar mudah dipilih */
   function formStok(ov, f, tgl) {
-    f.innerHTML = D.stok.length ? '<div class="kal-pilihan">' + D.stok.map(function (g) { return '<button class="btn-ghost" data-id="' + esc(g.id) + '">' + esc(g.judul) + '</button>'; }).join('') + '</div>' : '<p>Belum ada poster disetujui yang menganggur.</p>';
+    if (!D.stok.length) { f.innerHTML = '<p>Belum ada poster disetujui yang menganggur.</p>'; return; }
+    f.innerHTML = '<div class="stok-grid">' + D.stok.map(function (g) {
+      return '<button type="button" class="stok-kartu" data-id="' + esc(g.id) + '"><span class="stok-gbr">Memuat foto...</span><b>' + esc(g.judul) + '</b></button>';
+    }).join('') + '</div>';
+    function isiFoto() {
+      Array.prototype.forEach.call(f.querySelectorAll('.stok-kartu'), function (k) {
+        var id = k.getAttribute('data-id');
+        if (TH[id]) k.firstChild.innerHTML = '<img alt="Poster" src="' + TH[id] + '">';
+      });
+    }
+    isiFoto();
+    var kurang = D.stok.map(function (g) { return g.id; }).filter(function (id) { return !TH[id]; });
+    function gagal() { Array.prototype.forEach.call(f.querySelectorAll('.stok-gbr'), function (el) { if (!el.querySelector('img')) el.textContent = 'Tanpa pratinjau'; }); }
+    var antre = [];
+    for (var i = 0; i < kurang.length; i += 6) antre.push(A.api('gen.thumbs', { ids: kurang.slice(i, i + 6) }).then(function (r) {
+      Object.keys(r).forEach(function (id) { TH[id] = r[id]; });
+      isiFoto();
+    }));
+    Promise.all(antre).then(gagal).catch(gagal);
     f.onclick = function (e) {
-      var id = e.target.getAttribute('data-id'); if (!id) return;
+      var k = e.target.closest('[data-id]'); if (!k) return;
+      var id = k.getAttribute('data-id');
       ov.close();
       kirim('Memasang ke jadwal...', 'kal.isi', { tanggal: tgl, jenis: 'POSTER', ref: id });
     };
