@@ -520,7 +520,7 @@
       '<dl class="kv"><dt>Sumber</dt><dd>' + esc(g.noSbs || '-') + '</dd><dt>Terkait lintas tahun</dt><dd>' + esc(g.terkait || '-') + '</dd><dt>Dibuat oleh</dt><dd>' + esc(g.dibuat || '-') + '</dd><dt>Disetujui oleh</dt><dd>' + esc(g.disetujui || '-') + '</dd>' +
       (g.waktuKirim ? '<dt>Waktu kirim</dt><dd>' + esc(g.waktuKirim) + '</dd>' : '') + (g.catatan ? '<dt>Catatan</dt><dd>' + esc(g.catatan) + '</dd>' : '') + '</dl>' +
       (tahan && !locked ? '<div class="note warn mt">Poster sudah disetujui. Hanya verifikator atau admin yang dapat mengubahnya.</div>' : '') +
-      (bisaPeriksa() && !tahan ? '<details class="mt ubah"><summary>Ubah desain atau gambar</summary><div class="mt"><div class="section-hint" style="margin-bottom:6px">Desain (ganti desain tidak memakai kuota gambar AI)</div><div style="display:flex;gap:6px;flex-wrap:wrap">' + tpls + '</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' + (ed && cek ? '<button class="btn-ghost btn-sm" data-act="gutama">Buat ulang gambar utama</button><button class="btn-ghost btn-sm" data-act="gunggah">Unggah gambar utama</button><select data-tipsel><option value="">Buat ulang gambar tips...</option>' + opsiTip + '</select>' : '') + '</div>' + (ed && cek ? '<div class="kq-mini" data-kuota="mini"></div>' : '') + '</div></details>' : '') +
+      (bisaPeriksa() && !tahan ? '<details class="mt ubah"><summary>Ubah desain atau gambar</summary><div class="mt"><div class="section-hint" style="margin-bottom:6px">Desain (pilih untuk melihat pratinjau dulu; ganti desain tidak memakai kuota gambar AI)</div><div style="display:flex;gap:6px;flex-wrap:wrap">' + tpls + '</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' + (ed && cek ? '<button class="btn-ghost btn-sm" data-act="gutama">Buat ulang gambar utama</button><button class="btn-ghost btn-sm" data-act="gunggah">Unggah gambar utama</button><select data-tipsel><option value="">Buat ulang gambar tips...</option>' + opsiTip + '</select>' : '') + '</div>' + (ed && cek ? '<div class="kq-mini" data-kuota="mini"></div>' : '') + '</div></details>' : '') +
       '<div class="mt" style="display:flex;gap:8px;flex-wrap:wrap">' +
       (cek ? '<button class="btn-ghost btn-sm" data-act="edit">Edit teks</button>' : '') +
       (canApprove ? '<button class="btn-ok btn-sm" data-act="approve">Setujui</button><button class="btn-outline-danger btn-sm" data-act="reject">Tolak</button>' : '') +
@@ -556,8 +556,14 @@
     if (gbr && tz) gbr.onclick = tz.onclick = function () { zoomPoster(g.image); };
     root.onchange = function (e) {
       var t = e.target, tugas;
-      if (t.hasAttribute('data-tplsel')) tugas = { id: g.id, templateId: t.value };
-      else if (t.hasAttribute('data-tipsel') && t.value) tugas = { id: g.id, regenImage: true, gambarMode: 'tip:' + t.value };
+      if (t.hasAttribute('data-tplsel')) {
+        var pilih = t.value; t.value = String(g.template);
+        return pratinjauDesain({ id: g.id, templateId: pilih, pakai: function (tpl) {
+          if (String(tpl) === String(g.template)) return;
+          busy('Merender ulang poster...', api('gen.rerender', { id: g.id, templateId: tpl })).then(function (ng) { if (ng) after(ng); }).catch(function (er) { toast(er.message, 'err'); });
+        } });
+      }
+      if (t.hasAttribute('data-tipsel') && t.value) tugas = { id: g.id, regenImage: true, gambarMode: 'tip:' + t.value };
       else return;
       busy('Merender ulang poster...', api('gen.rerender', tugas)).then(function (ng) { if (ng) after(ng); if (tugas.regenImage) kuotaBaru(); }).catch(function (er) { toast(er.message, 'err'); });
     };
@@ -582,6 +588,65 @@
       }
       if (a === 'del') return confirmBox('Hapus poster ini beserta file gambarnya?', 'Hapus', true).then(function (ok) { if (ok) api('gen.delete', { id: g.id }).then(function () { toast('Poster dihapus'); var m = root.closest('.modal-overlay'); if (m) m.remove(); go(S.view); }).catch(function (er) { toast(er.message, 'err'); }); });
     };
+  }
+  /* Pratinjau desain sebelum dipakai: HTML poster dari server ditampilkan langsung (tanpa render, tanpa kuota AI) */
+  function pratinjauDesain(opsi) {
+    var daftar = S.tpls || [], cache = {}, kini = String(opsi.templateId), besar = false;
+    var z = document.createElement('div');
+    z.className = 'pv-layar';
+    z.innerHTML = '<div class="pv-atas"><button type="button" class="pv-nav" data-geser="-1" aria-label="Desain sebelumnya">&#8249;</button><select class="pv-pilih">' +
+      daftar.map(function (t) { return '<option value="' + esc(t.id) + '">' + esc(t.id + ' ' + t.nama) + '</option>'; }).join('') +
+      '</select><button type="button" class="pv-nav" data-geser="1" aria-label="Desain berikutnya">&#8250;</button></div>' +
+      '<div class="pv-isi"><div class="pv-status"></div><div class="pv-kertas"><iframe sandbox="allow-scripts" title="Pratinjau desain" scrolling="no" tabindex="-1"></iframe><div class="pv-kaca" title="Ketuk untuk memperbesar"></div></div></div>' +
+      '<div class="pv-bawah"><div class="pv-ket"></div><div class="pv-tombol"><button type="button" class="pv-batal">Batal</button><button type="button" class="pv-zoom">Perbesar</button><button type="button" class="pv-pakai">Pakai desain ini</button></div></div>';
+    var sel = z.querySelector('.pv-pilih'), isi = z.querySelector('.pv-isi'), kertas = z.querySelector('.pv-kertas'), frame = z.querySelector('iframe'),
+      status = z.querySelector('.pv-status'), pakai = z.querySelector('.pv-pakai'), bzoom = z.querySelector('.pv-zoom'), ket = z.querySelector('.pv-ket');
+    ket.textContent = opsi.id ? 'Pratinjau dengan isi poster ini. Ketuk poster untuk memperbesar.' : 'Contoh memakai isi poster terakhir, bukan poster yang akan dibuat.';
+    function ukur() {
+      var pas = Math.min((isi.clientWidth - 16) / 1132, (isi.clientHeight - 16) / 1600);
+      var k = besar ? Math.max(pas * 2, Math.min(1, 900 / 1132)) : pas;
+      kertas.style.width = 1132 * k + 'px'; kertas.style.height = 1600 * k + 'px';
+      frame.style.transform = 'scale(' + k + ')';
+      bzoom.textContent = besar ? 'Perkecil' : 'Perbesar';
+    }
+    function perbesar(x, y) {
+      besar = !besar; ukur();
+      if (besar) { isi.scrollLeft = x * kertas.offsetWidth - isi.clientWidth / 2; isi.scrollTop = y * kertas.offsetHeight - isi.clientHeight / 2; }
+    }
+    function tampil(id) {
+      kini = String(id); sel.value = kini;
+      pakai.disabled = true; kertas.style.visibility = 'hidden';
+      status.innerHTML = '<span class="spinner"></span> Memuat pratinjau...';
+      var p = cache[kini] || (cache[kini] = api('gen.preview', { id: opsi.id || '', templateId: kini }));
+      var minta = kini;
+      p.then(function (r) {
+        if (minta !== kini || !z.parentNode) return;
+        frame.srcdoc = r.html; status.innerHTML = ''; kertas.style.visibility = ''; pakai.disabled = false; ukur();
+      }).catch(function (e) {
+        delete cache[minta];
+        if (minta === kini) status.textContent = e.message;
+      });
+    }
+    function tutup(dipakai) {
+      z.remove(); document.removeEventListener('keydown', tombol, true); window.removeEventListener('resize', ukur);
+      if (dipakai) opsi.pakai(kini); else if (opsi.batal) opsi.batal();
+    }
+    function tombol(e) { if (e.key === 'Escape') { e.stopPropagation(); tutup(false); } }
+    /* jangan teruskan ke jendela di belakang */
+    z.onchange = function (e) { e.stopPropagation(); if (e.target === sel) tampil(sel.value); };
+    z.onclick = function (e) {
+      e.stopPropagation();
+      var g = e.target.closest('[data-geser]');
+      if (g) { var n = daftar.length; return tampil(daftar[(sel.selectedIndex + Number(g.dataset.geser) + n) % n].id); }
+      if (e.target.closest('.pv-kaca')) { var r = kertas.getBoundingClientRect(); return perbesar((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); }
+      if (e.target === bzoom) return perbesar(0.5, 0.3);
+      if (e.target === pakai) return tutup(true);
+      if (e.target.closest('.pv-batal')) return tutup(false);
+    };
+    document.addEventListener('keydown', tombol, true);
+    window.addEventListener('resize', ukur);
+    document.body.appendChild(z);
+    tampil(kini);
   }
   function openGenEdit(g, after) {
     var k = g.konten || {}, tips = k.tips || [];
@@ -670,6 +735,11 @@
       setSrc(src);
       if (window.ESB.pasangKuota) window.ESB.pasangKuota();
       $('#srcSeg').onclick = function (e) { var b = e.target.closest('button'); if (b) setSrc(b.dataset.s); };
+      var selT = $('#selTpl'), tplLalu = selT.value;
+      selT.onchange = function () {
+        if (!selT.value) { tplLalu = ''; return; }
+        pratinjauDesain({ templateId: selT.value, pakai: function (t) { selT.value = tplLalu = String(t); }, batal: function () { selT.value = tplLalu; } });
+      };
       $('#btnGen').onclick = function () {
         var params = { tipe: src, templateId: $('#selTpl').value, tanggal: $('#selDate').value };
         if (src === 'SBS') params.refId = $('#selSbs').value;
