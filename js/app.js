@@ -502,6 +502,12 @@
     document.body.appendChild(z);
   }
 
+  function labelDesain(t) { return t.id + ' ' + t.nama + (t.tips ? ' \u00b7 ' + t.tips + ' tips' : ''); }
+  function desainUntuk(jml) {
+    var semua = S.tpls || [];
+    var sama = semua.filter(function (t) { return !t.tips || t.tips === jml; });
+    return sama.length ? sama : semua;
+  }
   function genDetailHTML(g) {
     var locked = g.status === 'Terkirim';
     /* Poster yang sudah disetujui: hanya verifikator atau admin yang boleh mengubah */
@@ -509,8 +515,10 @@
     var tahan = setuju && !(S.user.role === 'admin' || S.user.role === 'verifikator');
     var ed = can('editor') && !locked;
     var cek = bisaPeriksa() && !locked && !tahan;
-    var tpls = '<select data-tplsel ' + (cek ? '' : 'disabled') + '>' + (S.tpls || []).map(function (t) { return '<option value="' + esc(t.id) + '" ' + (String(t.id) === String(g.template) ? 'selected' : '') + '>' + esc(t.id + ' ' + t.nama) + '</option>'; }).join('') + '</select>';
     var jmlTip = ((g.konten || {}).tips || []).length, opsiTip = '';
+    var pilihanTpl = desainUntuk(jmlTip);
+    var ada = pilihanTpl.some(function (t) { return String(t.id) === String(g.template); });
+    var tpls = '<select data-tplsel ' + (cek ? '' : 'disabled') + '>' + (ada ? '' : '<option value="' + esc(g.template) + '" selected>Desain sekarang (' + esc(g.template) + ')</option>') + pilihanTpl.map(function (t) { return '<option value="' + esc(t.id) + '" ' + (String(t.id) === String(g.template) ? 'selected' : '') + '>' + esc(labelDesain(t)) + '</option>'; }).join('') + '</select>';
     for (var n = 1; n <= jmlTip; n++) opsiTip += '<option value="' + n + '">Gambar tips ' + n + '</option>';
     var canApprove = cek && ['Draft', 'Menunggu Approval', 'Ditolak', 'Gagal Kirim'].indexOf(g.status) >= 0;
     var sim = S.pref.fonnteMode !== 'LIVE';
@@ -520,7 +528,7 @@
       '<dl class="kv"><dt>Sumber</dt><dd>' + esc(g.noSbs || '-') + '</dd><dt>Terkait lintas tahun</dt><dd>' + esc(g.terkait || '-') + '</dd><dt>Dibuat oleh</dt><dd>' + esc(g.dibuat || '-') + '</dd><dt>Disetujui oleh</dt><dd>' + esc(g.disetujui || '-') + '</dd>' +
       (g.waktuKirim ? '<dt>Waktu kirim</dt><dd>' + esc(g.waktuKirim) + '</dd>' : '') + (g.catatan ? '<dt>Catatan</dt><dd>' + esc(g.catatan) + '</dd>' : '') + '</dl>' +
       (tahan && !locked ? '<div class="note warn mt">Poster sudah disetujui. Hanya verifikator atau admin yang dapat mengubahnya.</div>' : '') +
-      (bisaPeriksa() && !tahan ? '<details class="mt ubah"><summary>Ubah desain atau gambar</summary><div class="mt"><div class="section-hint" style="margin-bottom:6px">Desain (pilih untuk melihat pratinjau dulu; ganti desain tidak memakai kuota gambar AI)</div><div style="display:flex;gap:6px;flex-wrap:wrap">' + tpls + '</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' + (ed && cek ? '<button class="btn-ghost btn-sm" data-act="gutama">Buat ulang gambar utama</button><button class="btn-ghost btn-sm" data-act="gunggah">Unggah gambar utama</button><select data-tipsel><option value="">Buat ulang gambar tips...</option>' + opsiTip + '</select>' : '') + '</div>' + (ed && cek ? '<div class="kq-mini" data-kuota="mini"></div>' : '') + '</div></details>' : '') +
+      (bisaPeriksa() && !tahan ? '<details class="mt ubah"><summary>Ubah desain atau gambar</summary><div class="mt"><div class="section-hint" style="margin-bottom:6px">Desain untuk ' + jmlTip + ' tips (pilih untuk melihat pratinjau dulu; ganti desain tidak memakai kuota gambar AI)</div><div style="display:flex;gap:6px;flex-wrap:wrap">' + tpls + '</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' + (ed && cek ? '<button class="btn-ghost btn-sm" data-act="gutama">Buat ulang gambar utama</button><button class="btn-ghost btn-sm" data-act="gunggah">Unggah gambar utama</button><select data-tipsel><option value="">Buat ulang gambar tips...</option>' + opsiTip + '</select>' : '') + '</div>' + (ed && cek ? '<div class="kq-mini" data-kuota="mini"></div>' : '') + '</div></details>' : '') +
       '<div class="mt" style="display:flex;gap:8px;flex-wrap:wrap">' +
       (cek ? '<button class="btn-ghost btn-sm" data-act="edit">Edit teks</button>' : '') +
       (canApprove ? '<button class="btn-ok btn-sm" data-act="approve">Setujui</button><button class="btn-outline-danger btn-sm" data-act="reject">Tolak</button>' : '') +
@@ -558,7 +566,7 @@
       var t = e.target, tugas;
       if (t.hasAttribute('data-tplsel')) {
         var pilih = t.value; t.value = String(g.template);
-        return pratinjauDesain({ id: g.id, templateId: pilih, pakai: function (tpl) {
+        return pratinjauDesain({ id: g.id, templateId: pilih, daftar: desainUntuk(((g.konten || {}).tips || []).length), pakai: function (tpl) {
           if (String(tpl) === String(g.template)) return;
           busy('Merender ulang poster...', api('gen.rerender', { id: g.id, templateId: tpl })).then(function (ng) { if (ng) after(ng); }).catch(function (er) { toast(er.message, 'err'); });
         } });
@@ -591,17 +599,17 @@
   }
   /* Pratinjau desain sebelum dipakai: HTML poster dari server ditampilkan langsung (tanpa render, tanpa kuota AI) */
   function pratinjauDesain(opsi) {
-    var daftar = S.tpls || [], cache = {}, kini = String(opsi.templateId), besar = false;
+    var daftar = opsi.daftar || S.tpls || [], cache = {}, kini = String(opsi.templateId), besar = false;
     var z = document.createElement('div');
     z.className = 'pv-layar';
     z.innerHTML = '<div class="pv-atas"><button type="button" class="pv-nav" data-geser="-1" aria-label="Desain sebelumnya">&#8249;</button><select class="pv-pilih">' +
-      daftar.map(function (t) { return '<option value="' + esc(t.id) + '">' + esc(t.id + ' ' + t.nama) + '</option>'; }).join('') +
+      daftar.map(function (t) { return '<option value="' + esc(t.id) + '">' + esc(labelDesain(t)) + '</option>'; }).join('') +
       '</select><button type="button" class="pv-nav" data-geser="1" aria-label="Desain berikutnya">&#8250;</button></div>' +
       '<div class="pv-isi"><div class="pv-status"></div><div class="pv-kertas"><iframe sandbox="allow-scripts" title="Pratinjau desain" scrolling="no" tabindex="-1"></iframe><div class="pv-kaca" title="Ketuk untuk memperbesar"></div></div></div>' +
       '<div class="pv-bawah"><div class="pv-ket"></div><div class="pv-tombol"><button type="button" class="pv-batal">Batal</button><button type="button" class="pv-zoom">Perbesar</button><button type="button" class="pv-pakai">Pakai desain ini</button></div></div>';
     var sel = z.querySelector('.pv-pilih'), isi = z.querySelector('.pv-isi'), kertas = z.querySelector('.pv-kertas'), frame = z.querySelector('iframe'),
       status = z.querySelector('.pv-status'), pakai = z.querySelector('.pv-pakai'), bzoom = z.querySelector('.pv-zoom'), ket = z.querySelector('.pv-ket');
-    ket.textContent = opsi.id ? 'Pratinjau dengan isi poster ini. Ketuk poster untuk memperbesar.' : 'Contoh memakai isi poster terakhir, bukan poster yang akan dibuat.';
+    ket.textContent = opsi.id ? 'Pratinjau dengan isi poster ini. Ketuk poster untuk memperbesar.' : 'Contoh tata letak dan jumlah tips. Isi poster Anda nanti mengikuti SBS atau topik yang dipilih.';
     function ukur() {
       var pas = Math.min((isi.clientWidth - 16) / 1132, (isi.clientHeight - 16) / 1600);
       var k = besar ? Math.max(pas * 2, Math.min(1, 900 / 1132)) : pas;
@@ -720,7 +728,7 @@
         '<div class="fg"><label>Sumber konten</label><div class="seg" id="srcSeg"><button data-s="AUTO">Otomatis</button><button data-s="SBS">Pilih SBS</button><button data-s="TOPIK">Pilih topik custom</button></div><div class="help" id="srcHelp"></div></div>' +
         '<div class="fg hidden" id="gSbs"><label>SBS sumber</label><select id="selSbs">' + sbs.map(function (s) { return '<option value="' + esc(s.id) + '" ' + (pre.refId === s.id ? 'selected' : '') + '>' + esc((s.no || '-') + ' (' + s.tahun + ') ' + s.judul) + '</option>'; }).join('') + '</select></div>' +
         '<div class="fg hidden" id="gTopik"><label>Topik custom</label><select id="selTopik">' + topik.map(function (t) { return '<option value="' + esc(t.id) + '" ' + (pre.refId === t.id ? 'selected' : '') + '>' + esc(t.judul + ' [' + t.status + ']') + '</option>'; }).join('') + '</select></div>' +
-        '<div class="fg"><label>Desain</label><select id="selTpl"><option value="">Acak (tidak berulang dalam bulan yang sama)</option>' + tpls.map(function (t) { return '<option value="' + esc(t.id) + '">' + esc(t.id + ' ' + t.nama) + '</option>'; }).join('') + '</select></div>' +
+        '<div class="fg"><label>Desain</label><select id="selTpl"><option value="">Acak (tidak berulang dalam bulan yang sama)</option>' + tpls.map(function (t) { return '<option value="' + esc(t.id) + '">' + esc(labelDesain(t)) + '</option>'; }).join('') + '</select></div>' +
         '<div class="fg c6"><label>Tanggal poster</label><input type="date" id="selDate"></div></div>' +
         '<div class="mt"><button class="btn-accent" id="btnGen">Buat poster</button><div class="kq-mini" data-kuota="mini"></div></div></div>' +
         '<div class="section-card" id="resCard"><div class="section-title">Hasil</div><div class="poster-empty mt">Poster akan tampil di sini setelah dibuat. Proses biasanya 1 sampai 3 menit.</div></div></div>';
