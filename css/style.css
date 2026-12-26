@@ -504,3 +504,6 @@ th { background: #eaf2ff; color: #1e3a8a; }
 
 /* Jarak antara isian dan tombol di bawahnya */
 .fg + .btn-wide, .fg + .btn-accent { margin-top: 16px; }
+
+.hitung { display: block; text-align: right; font-size: 11.5px; color: var(--faint); margin-top: 2px; }
+.hitung.penuh { color: #c0392b; font-weight: 700; }
