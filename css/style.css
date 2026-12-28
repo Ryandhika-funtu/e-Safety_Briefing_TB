@@ -614,3 +614,8 @@ th { background: #eaf2ff; color: #1e3a8a; }
   .ak-hari span { flex-direction: row; padding: 10px 14px; gap: 12px; }
   .ak-hari small { margin-left: auto; }
 }
+
+/* Hari libur kirim: arsir dan tulisan, terbaca juga di HP */
+.kc.s-libur, .kc.s-libur:hover { background: repeating-linear-gradient(135deg, #e2e6ee 0 6px, #f3f5f9 6px 12px); }
+.kc.s-libur .kc-st { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; line-height: 1; font-size: 10px; font-weight: 700; color: #475569; width: auto; height: auto; background: none; border-radius: 0; align-self: center; }
+.kal-legenda i.s-libur::before { background: repeating-linear-gradient(135deg, #94a3b8 0 2px, #e2e8f0 2px 4px); }
