@@ -561,3 +561,26 @@ th { background: #eaf2ff; color: #1e3a8a; }
 .fg .tj-daftar label { display: flex; gap: 10px; align-items: center; margin: 0; padding: 3px 4px; cursor: pointer; text-transform: none; letter-spacing: 0; font-size: 13.5px; font-weight: 500; line-height: 1.3; }
 .fg .tj-daftar input { width: 16px; height: 16px; min-height: 0; flex: none; margin: 0; }
 .tj-terpilih { max-height: 14vh; overflow: auto; }
+
+/* Kartu tujuan: dua panel seimbang dengan warna berbeda */
+.tj-kartu .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+.tj-kartu .tj-panel { grid-column: auto; padding: 16px 18px 18px; border-radius: 16px; border: 1px solid; }
+.tj-kartu .tj-mode { background: #eef4ff; border-color: #cfe0ff; }
+.tj-kartu .tj-wa { background: #ecfdf3; border-color: #c3efd5; }
+.tj-kartu .tj-mode > label { color: #1e40af; }
+.tj-kartu .tj-wa > label { color: #166534; }
+.tj-kartu select { height: 44px; background-color: #fff; }
+.tj-kartu .tj-tombol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tj-kartu .tj-tombol button { height: 44px; border-radius: 12px; }
+.tj-kartu .tj-uji { background: #fff; color: #166534; border-color: #86d5a8; }
+.tj-kartu .tj-uji:hover { background: #dcfce7; }
+.tj-kartu .tj-uji .spinner { border-color: #bbe8cc; border-top-color: #15803d; }
+.tj-kartu .tj-pilih { background: linear-gradient(120deg, #15803d, #16a34a); color: #fff; border-color: transparent; }
+.tj-kartu .tj-pilih:hover { background: #166534; }
+.tj-kartu #tjRingkas { margin-top: 12px; }
+.tj-kartu #tjRingkas .chip { background: #fff; border: 1px solid #bfd4f7; }
+.chip.grup, .tj-kartu #tjRingkas .chip.grup { background: #dcfce7; color: #14532d; border: 1px solid #a7e3bd; }
+@media (max-width: 760px) {
+  .tj-kartu .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .tj-kartu .tj-panel { padding: 14px; }
+}
