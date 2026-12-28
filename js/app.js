@@ -25,6 +25,7 @@
     users: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-6 7-6s7 2.5 7 6M17 4.5a3.5 3.5 0 0 1 0 7M22 20c0-2.6-1.7-4.6-4-5.5"/>',
     log: '<path d="M5 3h10l4 4v14H5zM14 3v5h5M8 13h8M8 17h8"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',
+    jam: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     out: '<path d="M9 21H5V3h4M16 17l5-5-5-5M21 12H9"/>'
   };
   function ic(n) { return '<svg class="svg-icon" viewBox="0 0 24 24">' + ICON[n] + '</svg>'; }
@@ -125,6 +126,7 @@
   /* ---------------- kerangka ---------------- */
   var TITLES = {
     kalender: ['Jadwal Poster', 'Isi satu poster per hari, periksa, lalu setujui'],
+    aturkirim: ['Jadwal Kirim', 'Atur hari dan jam pengiriman WhatsApp'],
     dashboard: ['Dashboard', 'Ringkasan database dan poster harian'],
     sbs: ['Database SBS', 'Hasil ekstraksi semua Safety Briefing Sheet lintas tahun'],
     ingest: ['Upload dan Sinkron', 'Masukkan PDF baru atau pindai folder Drive'],
@@ -139,10 +141,10 @@
     profil: ['Profil', 'Akun dan password Anda']
   };
   function buildNav() {
-    var utama = [['kalender', 'Jadwal Poster', 'history'], ['poster', 'Buat Poster', 'poster'], ['riwayat', 'Semua Poster', 'db']];
+    var utama = [['kalender', 'Jadwal Poster', 'history'], ['aturkirim', 'Jadwal Kirim', 'jam'], ['poster', 'Buat Poster', 'poster'], ['riwayat', 'Semua Poster', 'db']];
     var lain = [['dashboard', 'Ringkasan', 'home', 'viewer'], ['sbs', 'Database SBS', 'db', 'viewer'], ['ingest', 'Upload SBS', 'upload', 'editor'], ['analytic', 'Analytic', 'chart', 'viewer'], ['topik', 'Topik Custom', 'star', 'viewer'], ['fonnte', 'WhatsApp', 'wa', 'viewer'], ['pengaturan', 'Pengaturan', 'cog', 'admin'], ['users', 'Kelola User', 'users', 'admin'], ['log', 'Log Aktivitas', 'log', 'admin']];
     var tombol = function (it) { return '<button class="nav-btn" data-view="' + it[0] + '">' + ic(it[2]) + '<span>' + it[1] + '</span></button>'; };
-    var h = utama.filter(function (it) { return it[0] !== 'poster' || can('editor'); }).map(tombol).join('') +
+    var h = utama.filter(function (it) { return it[0] === 'poster' ? can('editor') : it[0] !== 'aturkirim' || can('admin'); }).map(tombol).join('') +
       '<details class="nav-lain"><summary>Menu lainnya</summary>' + lain.filter(function (it) { return can(it[3]); }).map(tombol).join('') + '</details>';
     $('#sideNav').innerHTML = h;
     $('#navProfil').innerHTML = ic('user') + '<span>Profil</span>';
@@ -932,7 +934,7 @@
       var sent = gens.filter(function (g) { return g.waktuKirim; }).slice(0, 25);
       var status = '<div class="status-grid">' +
         '<div class="status-ubin"><small>Mode kirim</small><b>' + (kal.live ? 'Kirim nyata' : 'Simulasi') + '</b><span>' + (kal.live ? 'Pesan sampai ke WhatsApp' : 'Belum ada pesan yang dikirim') + '</span></div>' +
-        '<div class="status-ubin"><small>Kirim otomatis 06.00 sampai 07.00</small><b>' + (kal.aktif ? 'Aktif' : 'Mati') + '</b><button class="btn-ghost btn-sm" data-act="kal">Atur di Jadwal Poster</button></div></div>' +
+        '<div class="status-ubin"><small>Kirim otomatis ' + ('0' + (kal.jamKirim == null ? 6 : kal.jamKirim)).slice(-2) + '.00 WIB</small><b>' + (kal.aktif ? 'Aktif' : 'Mati') + '</b><button class="btn-ghost btn-sm" data-act="kal">' + (admin ? 'Ubah hari dan jam' : 'Lihat jadwal') + '</button></div></div>' +
         (lama.aktif ? '<div class="note warn">Jadwal otomatis versi lama masih aktif. ' + (admin ? '<button class="btn-ghost btn-sm" data-act="lama">Matikan jadwal lama</button>' : 'Minta admin mematikannya.') + '</div>' : '');
       var tujuan = admin ? kartuTujuan(defs) : '';
       var logTbl = '<div class="section-card"><div class="section-title">Riwayat pengiriman</div><div class="table-container mt"><table><thead><tr><th>Waktu</th><th>Nomor</th><th>Judul</th><th>Status</th><th>Catatan</th></tr></thead><tbody>' +
@@ -940,7 +942,7 @@
       el.innerHTML = status + tujuan + logTbl;
       if (admin) ringkasTujuan(el);
       bindSettings(el, {
-        kal: function () { go('kalender'); },
+        kal: function () { go(admin ? 'aturkirim' : 'kalender'); },
         lama: function (b) { spin(b, true); api('jadwal.set', { aktif: false }).then(function () { toast('Jadwal lama dimatikan'); go('fonnte'); }).catch(function (e) { toast(e.message, 'err'); spin(b, false); }); },
         grup: function (b) { b.disabled = true; busy('Memuat daftar grup WhatsApp...', api('wa.groups')).then(function (daftar) { pilihGrup(el, daftar); }).catch(function (e) { toast(e.message, 'err'); }).then(function () { b.disabled = false; }); },
         tf: function (b) { spin(b, true); api('settings.testFonnte').then(function (r) { toast(r.catatan, r.simulasi ? 'warn' : 'ok'); }).catch(function (e) { toast(e.message, 'err'); }).then(function () { spin(b, false); }); }

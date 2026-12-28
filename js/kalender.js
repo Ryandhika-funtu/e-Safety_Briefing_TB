@@ -11,6 +11,18 @@
   function label(tgl) { return HARI[hariKe(tgl)] + ', ' + Number(tgl.slice(8)) + ' ' + BLN[Number(tgl.slice(5, 7)) - 1]; }
   function geserBulan(b, n) { var d = new Date(b + '-15T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); }
   function slot(tgl) { return D.slot.filter(function (s) { return s.tanggal === tgl; })[0]; }
+  function dua(n) { return (n < 10 ? '0' : '') + n; }
+  function jamTeks(j) { return dua(j) + '.00 sampai ' + dua((j + 1) % 24) + '.00'; }
+  var URUT = [1, 2, 3, 4, 5, 6, 0];
+  function hariKirim() { return D.hariKirim || URUT; }
+  function kirimPada(tgl) { return hariKirim().indexOf(hariKe(tgl)) >= 0; }
+  function hariTeks() {
+    var h = URUT.filter(function (x) { return hariKirim().indexOf(x) >= 0; });
+    if (h.length === 7) return 'Setiap hari';
+    var i = URUT.indexOf(h[0]);
+    if (h.length > 2 && URUT.slice(i, i + h.length).join() === h.join()) return HARI[h[0]] + ' sampai ' + HARI[h[h.length - 1]];
+    return h.map(function (x) { return HARI[x]; }).join(', ');
+  }
   function selesai(s) { return !!s && (s.status === 'Terkirim' || s.status === 'Simulasi'); }
   function kirim(teks, aksi, data) {
     return A.busy(teks, A.api(aksi, data)).then(function (d) { D = d; gambar(); return true; }).catch(function (e) { A.toast(e.message, 'err'); });
@@ -57,7 +69,7 @@
 
   function ringkas() {
     var n = { siap: 0, cek: 0, kosong: 0 };
-    for (var i = 0; i < 7; i++) { var k = status(slot(tambah(D.hariIni, i)))[0]; if (k === 'kirim') k = 'siap'; if (k === 'gagal') k = 'cek'; n[k]++; }
+    for (var i = 0; i < 7; i++) { var x = tambah(D.hariIni, i); if (!kirimPada(x)) continue; var k = status(slot(x))[0]; if (k === 'kirim') k = 'siap'; if (k === 'gagal') k = 'cek'; n[k]++; }
     return '<div class="kh-ringkas"><span>7 hari ke depan</span><i class="s-siap"><b>' + n.siap + '</b> siap</i><i class="s-cek"><b>' + n.cek + '</b> perlu dicek</i><i class="s-kosong"><b>' + n.kosong + '</b> kosong</i></div>';
   }
 
@@ -111,19 +123,21 @@
       /* Tanggal lewat tetap menampilkan riwayatnya; poster bisa dibuka lagi */
       var arsip = lewat && s && s.jenis === 'POSTER' && !s.hilang;
       if (lewat && s && !selesai(s) && s.status !== 'Gagal') st = ['lewat', 'Tidak terkirim'];
+      var libur = !lewat && !kirimPada(t);
+      if (libur && !s) st = ['libur', 'Libur kirim'];
       var warna = !lewat ? st[0] : s ? st[0] + ' lalu' : 'lewat';
       sel += '<button class="kc s-' + warna + (t === D.hariIni ? ' ini' : '') + '" data-k="' + (lewat ? 'arsip' : 'hari') + '" data-t="' + t + '"' + (lewat && !arsip ? ' disabled' : '') +
         ' aria-label="' + label(t) + ', ' + (lewat && !s ? 'sudah lewat' : st[1]) + '" style="--i:' + (geser + h - 1) + '">' +
         '<span class="kc-gbr" data-th="' + esc(s && s.ref || '') + '"></span><span class="kc-tgl">' + h + '</span>' + (s && s.kunci && !lewat ? '<span class="kc-kunci">&#128274;</span>' : '') +
-        (s ? '<span class="kc-judul">' + esc(s.judul || '(tanpa judul)') + '</span><span class="kc-st">' + st[1] + '</span>' : lewat ? '' : '<span class="kc-plus">+</span>') + '</button>';
+        (s ? '<span class="kc-judul">' + esc(s.judul || '(tanpa judul)') + '</span><span class="kc-st">' + st[1] + '</span>' : lewat ? '' : (libur ? '<span class="kc-st">Libur</span>' : '') + '<span class="kc-plus">+</span>') + '</button>';
     }
     var bulanAwal = D.slot.reduce(function (m, x) { var b = String(x.tanggal).slice(0, 7); return b < m ? b : m; }, D.hariIni.slice(0, 7));
     return '<div class="kal-wrap">' +
       '<div class="kh"><div class="kh-atas"><button class="kh-btn" data-k="bln" data-n="-1" aria-label="Bulan sebelumnya"' + (bulan <= bulanAwal ? ' disabled' : '') + '>&#8249;</button>' +
       '<h2>' + BLN[Number(bulan.slice(5)) - 1] + ' ' + bulan.slice(0, 4) + '</h2><button class="kh-btn" data-k="bln" data-n="1" aria-label="Bulan berikutnya">&#8250;</button>' +
       '<button class="kh-btn kh-ini" data-k="hari" data-t="' + D.hariIni + '">Hari ini</button></div>' + ringkas() +
-      '<div class="kh-auto"><div><b>Kirim otomatis 06.00 sampai 07.00</b><small>' + (D.aktif ? 'Aktif' : 'Mati') + ' &middot; ' + (D.live ? 'pesan benar-benar terkirim' : 'mode simulasi') + ' &middot; stok cadangan ' + D.stok.length + '</small></div>' +
-      (A.can('admin') ? '<button class="saklar' + (D.aktif ? ' on' : '') + '" data-k="auto" role="switch" aria-checked="' + !!D.aktif + '" aria-label="Kirim otomatis"><span></span></button>' : '') + '</div></div>' +
+      '<div class="kh-auto"><div><b>Kirim otomatis ' + jamTeks(D.jamKirim == null ? 6 : D.jamKirim) + '</b><small>' + hariTeks() + ' &middot; ' + (D.aktif ? 'Aktif' : 'Mati') + ' &middot; ' + (D.live ? 'pesan benar-benar terkirim' : 'mode simulasi') + ' &middot; stok cadangan ' + D.stok.length + '</small></div>' +
+      (A.can('admin') ? '<button class="kh-btn kh-ubah" data-k="aturkirim">Ubah</button><button class="saklar' + (D.aktif ? ' on' : '') + '" data-k="auto" role="switch" aria-checked="' + !!D.aktif + '" aria-label="Kirim otomatis"><span></span></button>' : '') + '</div></div>' +
       '<div class="kq" data-kuota="penuh"><div class="kq-angka">Memuat kuota AI...</div></div>' +
       '<div class="kg"><div class="kg-hari"><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span><span>Min</span></div><div class="kg-sel">' + sel + '</div></div>' +
       '<div class="kal-legenda"><i class="s-kosong">Kosong</i><i class="s-cek">Perlu disetujui</i><i class="s-siap">Siap kirim</i><i class="s-kirim">Terkirim</i><i class="s-gagal">Gagal</i></div></div>';
@@ -150,6 +164,7 @@
       '<div class="kd-kartu s-' + st[0] + '"><div class="kd-gbr" data-th="' + esc(s && s.ref || '') + '" data-besar="1"><span>' + (s ? '&#128247;' : '&#43;') + '</span></div>' +
       '<div class="kd-isi"><span class="kd-st">' + st[1] + (s && s.kunci ? ' &#128274;' : '') + '</span><h2>' + label(t) + '</h2>' +
       '<p>' + (s ? esc(s.judul || '(tanpa judul)') : 'Belum ada konten untuk hari ini. Pilih cara mengisinya.') + '</p>' +
+      (!kirimPada(t) && !selesai(s) ? '<div class="kd-catatan">Hari ini di luar hari kirim, jadi tidak terkirim otomatis.</div>' : '') +
       (s && s.catatan ? '<div class="kd-catatan">' + esc(s.catatan) + '</div>' : '') + aksi + '<div id="kalForm"></div></div></div></div>';
   }
 
@@ -289,6 +304,34 @@
 
   A.segarkanKalender = function () { if (A.view() === 'kalender') { tetap = true; TH = {}; diminta = {}; A.go('kalender'); } };
 
+  /* Halaman khusus: hari dan jam kirim WhatsApp */
+  A.VIEWS.aturkirim = function (el) {
+    return A.api('kal.data').then(function (d) {
+      D = d;
+      var admin = A.can('admin'), jam = D.jamKirim == null ? 6 : D.jamKirim, opsi = '';
+      for (var j = 0; j < 24; j++) opsi += '<option value="' + j + '"' + (j === jam ? ' selected' : '') + '>' + jamTeks(j) + ' WIB</option>';
+      el.innerHTML = '<div class="section-card ak"><div class="section-title">Hari kirim</div><div class="ak-hari">' +
+        URUT.map(function (x) { return '<label><input type="checkbox" value="' + x + '"' + (hariKirim().indexOf(x) >= 0 ? ' checked' : '') + (admin ? '' : ' disabled') + '><span>' + HARI[x] + '</span></label>'; }).join('') +
+        '</div>' + (admin ? '<div class="ak-cepat"><button type="button" class="btn-ghost btn-sm" data-pilih="1,2,3,4,5">Senin sampai Jumat</button><button type="button" class="btn-ghost btn-sm" data-pilih="1,2,3,4,5,6,0">Setiap hari</button></div>' : '') +
+        '<div class="section-title">Jam kirim</div><select id="akJam"' + (admin ? '' : ' disabled') + '>' + opsi + '</select>' +
+        '<p class="help">Server mengirim satu kali pada waktu acak di dalam rentang jam yang Anda pilih. Saklar aktif atau mati tetap ada di Jadwal Poster.' + (D.aktif ? '' : ' Saat ini kirim otomatis <b>mati</b>.') + '</p>' +
+        '<div class="ak-aksi">' + (admin ? '<button type="button" class="btn-accent" id="akSimpan">Simpan</button>' : '') + '<button type="button" class="btn-ghost" id="akKembali">Kembali ke Jadwal Poster</button></div></div>';
+      var kotak = function () { return Array.prototype.slice.call(el.querySelectorAll('.ak-hari input')); };
+      el.onclick = function (e) {
+        var p = e.target.getAttribute('data-pilih');
+        if (p) kotak().forEach(function (c) { c.checked = p.split(',').indexOf(c.value) >= 0; });
+        if (e.target.id === 'akKembali') A.go('kalender');
+        if (e.target.id === 'akSimpan') {
+          var hari = kotak().filter(function (c) { return c.checked; }).map(function (c) { return c.value; }).join(',');
+          if (!hari) return A.toast('Pilih minimal satu hari kirim', 'warn');
+          A.busy('Menyimpan jadwal kirim...', A.api('kal.aturan', { hari: hari, jam: Number(el.querySelector('#akJam').value) }))
+            .then(function (x) { D = x; A.toast('Jadwal kirim disimpan'); A.go('kalender'); })
+            .catch(function (er) { A.toast(er.message, 'err'); });
+        }
+      };
+    });
+  };
+
   A.VIEWS.kalender = function (el) {
     EL = el;
     if (!tetap) pilih = null;
@@ -304,6 +347,7 @@
         var k = b.getAttribute('data-k'), t = b.getAttribute('data-t');
         if (k === 'hari') bukaHari(t, b.classList.contains('kc') ? b : EL.querySelector('.kc[data-t="' + t + '"]'));
         if (k === 'arsip') A.openGen(slot(t).ref);
+        if (k === 'aturkirim') A.go('aturkirim');
         if (k === 'kembali') tutupHari();
         if (k === 'geser') geserHari(t);
         if (k === 'bln') gantiBulan(Number(b.getAttribute('data-n')));
