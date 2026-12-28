@@ -953,20 +953,20 @@
   try { namaGrup = JSON.parse(localStorage.getItem('esbs_grup') || '{}') || {}; } catch (e) { }
   function pecahTujuan(v) { return String(v || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); }
   function labelTujuan(t) { return t.indexOf('@g.us') < 0 ? t : (namaGrup[t] || 'Grup ' + t.replace('@g.us', '').slice(-6)); }
-  function chipTujuan(t, teks) { return '<span class="chip">' + esc(teks) + '<button type="button" data-hapus="' + esc(t) + '" aria-label="Hapus ' + esc(teks) + '">&times;</button></span>'; }
+  function chipTujuan(t, teks) { return '<span class="chip' + (t.indexOf('@g.us') < 0 ? '' : ' grup') + '">' + esc(teks) + '<button type="button" data-hapus="' + esc(t) + '" aria-label="Hapus ' + esc(teks) + '">&times;</button></span>'; }
   function kartuTujuan(defs) {
     var mode = defs.filter(function (x) { return x.key === 'FONNTE_MODE'; })[0];
     var target = defs.filter(function (x) { return x.key === 'FONNTE_TARGET'; })[0] || { value: '' };
-    return '<div class="section-card" data-group="Fonnte"><div class="section-toolbar"><div class="section-title">Tujuan pengiriman</div><button class="btn-accent btn-sm" data-act="save">Simpan</button></div>' +
-      '<div class="form-grid">' + (mode ? fieldHTML(mode) : '') +
-      '<div class="fg c6"><label>Tujuan</label><div class="tj-tombol"><button type="button" class="btn-ghost" data-act="tf">Uji koneksi</button><button type="button" class="btn-ghost" data-act="grup">Pilih tujuan</button></div>' +
+    return '<div class="section-card tj-kartu" data-group="Fonnte"><div class="section-toolbar"><div class="section-title">Tujuan pengiriman</div><button class="btn-accent btn-sm" data-act="save">Simpan</button></div>' +
+      '<div class="form-grid">' + (mode ? fieldHTML(mode).replace('class="fg c6"', 'class="fg tj-panel tj-mode"') : '') +
+      '<div class="fg tj-panel tj-wa"><label>Tujuan</label><div class="tj-tombol"><button type="button" class="tj-uji" data-act="tf">Uji koneksi</button><button type="button" class="tj-pilih" data-act="grup">Pilih tujuan</button></div>' +
       '<input type="hidden" data-key="FONNTE_TARGET" value="' + esc(target.value) + '"><div class="chips" id="tjRingkas"></div></div></div></div>';
   }
   function ringkasTujuan(el) {
     var box = el.querySelector('#tjRingkas'), input = el.querySelector('[data-key="FONNTE_TARGET"]');
     if (!box || !input) return;
     var list = pecahTujuan(input.value);
-    box.innerHTML = list.length ? list.map(function (t) { return '<span class="chip">' + esc(labelTujuan(t)) + '</span>'; }).join('') : '<span class="help">Belum ada tujuan</span>';
+    box.innerHTML = list.length ? list.map(function (t) { return '<span class="chip' + (t.indexOf('@g.us') < 0 ? '' : ' grup') + '">' + esc(labelTujuan(t)) + '</span>'; }).join('') : '<span class="help">Belum ada tujuan</span>';
   }
 
   /* Pilih banyak tujuan: nomor pribadi (dikunci jadi chip) dan grup dari Fonnte. Berlaku setelah Simpan. */
