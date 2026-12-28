@@ -588,13 +588,29 @@ th { background: #eaf2ff; color: #1e3a8a; }
 /* Jadwal kirim */
 .kh-ubah { margin-left: auto; min-height: 36px; padding: 0 14px; font-size: 13px; width: auto; }
 .kc.s-libur { background: #eef0f4; } .kc.s-libur .kc-st { color: #7a8799; }
-.ak { max-width: 640px; display: flex; flex-direction: column; gap: 14px; }
-.ak-hari { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
-.ak-hari label { position: relative; cursor: pointer; }
+.ak { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 20px; align-items: start; }
+.ak-atur, .ak-ringkas { display: flex; flex-direction: column; gap: 14px; margin: 0; }
+.ak-kepala { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ak-ket { margin: 0; font-size: 13px; color: #64748b; } .ak-ket b.ya { color: #15803d; }
+.ak-cepat { display: flex; gap: 8px; flex-wrap: wrap; }
+.ak-cepat button { min-height: 36px; padding: 0 12px; border: 1px solid #cbd5e1; border-radius: 99px; background: #fff; color: #1e3a8a; font-weight: 600; font-size: 12px; cursor: pointer; }
+.ak-hari { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.fg .ak-hari label, .ak-hari label { position: relative; cursor: pointer; margin: 0; text-transform: none; }
 .ak-hari input { position: absolute; opacity: 0; }
-.ak-hari span { display: flex; align-items: center; justify-content: center; min-height: 48px; border: 2px solid #dbe3f0; border-radius: 12px; font-weight: 700; font-size: 13px; color: #64748b; }
-.ak-hari input:checked + span { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+.ak-hari span { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 4px; border: 2px dashed #cbd5e1; border-radius: 14px; background: #fff; color: #64748b; }
+.ak-hari i { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 2px solid #cbd5e1; border-radius: 50%; font-style: normal; font-size: 15px; font-weight: 800; }
+.ak-hari b { font-size: 13px; color: #0f2547; } .ak-hari small { font-size: 12px; font-weight: 700; }
+.ak-hari input:checked + span { border: 2px solid #16a34a; background: #ecfdf3; color: #15803d; }
+.ak-hari input:checked + span i { background: #16a34a; border-color: #16a34a; color: #fff; }
+.ak-hari input:checked + span i::after { content: '\2713'; }
 .ak-hari input:focus-visible + span { outline: 3px solid #93c5fd; }
-.ak-cepat, .ak-aksi { display: flex; gap: 10px; flex-wrap: wrap; }
-.ak select { min-height: 46px; max-width: 280px; }
-@media (max-width: 600px) { .ak-hari { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ak select { min-height: 48px; max-width: 320px; font-size: 15px; }
+.ak-besar { font-size: 24px; font-weight: 800; color: #0f2547; }
+#akIsi { display: flex; flex-direction: column; gap: 6px; } #akIsi ul { margin: 0; padding-left: 18px; line-height: 1.8; font-weight: 600; }
+.ak-belum { margin-top: 6px; padding: 8px 12px; border-radius: 10px; background: #fff4db; color: #92400e; font-size: 13px; font-weight: 700; }
+@media (max-width: 900px) { .ak { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) {
+  .ak-hari { grid-template-columns: minmax(0, 1fr); }
+  .ak-hari span { flex-direction: row; padding: 10px 14px; gap: 12px; }
+  .ak-hari small { margin-left: auto; }
+}
