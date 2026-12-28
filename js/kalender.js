@@ -310,20 +310,37 @@
       D = d;
       var admin = A.can('admin'), jam = D.jamKirim == null ? 6 : D.jamKirim, opsi = '';
       for (var j = 0; j < 24; j++) opsi += '<option value="' + j + '"' + (j === jam ? ' selected' : '') + '>' + jamTeks(j) + ' WIB</option>';
-      el.innerHTML = '<div class="section-card ak"><div class="section-title">Hari kirim</div><div class="ak-hari">' +
-        URUT.map(function (x) { return '<label><input type="checkbox" value="' + x + '"' + (hariKirim().indexOf(x) >= 0 ? ' checked' : '') + (admin ? '' : ' disabled') + '><span>' + HARI[x] + '</span></label>'; }).join('') +
-        '</div>' + (admin ? '<div class="ak-cepat"><button type="button" class="btn-ghost btn-sm" data-pilih="1,2,3,4,5">Senin sampai Jumat</button><button type="button" class="btn-ghost btn-sm" data-pilih="1,2,3,4,5,6,0">Setiap hari</button></div>' : '') +
-        '<div class="section-title">Jam kirim</div><select id="akJam"' + (admin ? '' : ' disabled') + '>' + opsi + '</select>' +
-        '<p class="help">Server mengirim satu kali pada waktu acak di dalam rentang jam yang Anda pilih. Saklar aktif atau mati tetap ada di Jadwal Poster.' + (D.aktif ? '' : ' Saat ini kirim otomatis <b>mati</b>.') + '</p>' +
-        '<div class="ak-aksi">' + (admin ? '<button type="button" class="btn-accent" id="akSimpan">Simpan</button>' : '') + '<button type="button" class="btn-ghost" id="akKembali">Kembali ke Jadwal Poster</button></div></div>';
+      var jamOpsi = opsi;
+      el.innerHTML = '<div class="ak"><div class="section-card ak-atur">' +
+        '<div class="ak-kepala"><div class="section-title">1. Hari kirim</div>' + (admin ? '<div class="ak-cepat"><button type="button" data-pilih="1,2,3,4,5">Senin sampai Jumat</button><button type="button" data-pilih="1,2,3,4,5,6,0">Setiap hari</button></div>' : '') + '</div>' +
+        '<p class="ak-ket">Ketuk hari untuk mengubah antara <b class="ya">Kirim</b> dan <b>Libur</b>.</p>' +
+        '<div class="ak-hari">' + URUT.map(function (x) { return '<label><input type="checkbox" value="' + x + '"' + (hariKirim().indexOf(x) >= 0 ? ' checked' : '') + (admin ? '' : ' disabled') + '><span><i></i><b>' + HARI[x] + '</b><small></small></span></label>'; }).join('') + '</div>' +
+        '<div class="section-title">2. Jam kirim (WIB)</div><select id="akJam"' + (admin ? '' : ' disabled') + '>' + jamOpsi + '</select>' +
+        '<p class="ak-ket">Server mengirim satu kali, pada waktu acak di dalam rentang jam ini.</p></div>' +
+        '<aside class="section-card ak-ringkas"><div class="section-title">Ringkasan</div><div id="akIsi" aria-live="polite"></div>' +
+        (D.aktif ? '' : '<div class="note warn">Kirim otomatis sedang mati. Nyalakan saklarnya di Jadwal Poster.</div>') +
+        (admin ? '<button type="button" class="btn-accent" id="akSimpan">Simpan jadwal</button>' : '') + '<button type="button" class="btn-ghost" id="akKembali">Kembali ke Jadwal Poster</button></aside></div>';
       var kotak = function () { return Array.prototype.slice.call(el.querySelectorAll('.ak-hari input')); };
+      var terpilih = function () { return kotak().filter(function (c) { return c.checked; }).map(function (c) { return Number(c.value); }); };
+      var awal = terpilih().join() + '|' + jam;
+      function ringkasan() {
+        var h = terpilih(), jm = Number(el.querySelector('#akJam').value), berubah = h.join() + '|' + jm !== awal;
+        var kini = Number(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jakarta', hour: 'numeric', hourCycle: 'h23' })), dekat = [];
+        for (var i = kini < jm ? 0 : 1; h.length && dekat.length < 3 && i < 30; i++) { var t = tambah(D.hariIni, i); if (h.indexOf(hariKe(t)) >= 0) dekat.push(label(t)); }
+        kotak().forEach(function (c) { c.parentNode.querySelector('small').textContent = c.checked ? 'Kirim' : 'Libur'; });
+        el.querySelector('#akIsi').innerHTML = h.length ? '<div class="ak-besar">' + jamTeks(jm) + '</div><div>' + h.length + ' hari dalam seminggu</div>' +
+          '<div class="ak-ket">Pengiriman berikutnya</div><ul>' + dekat.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>' +
+          (berubah ? '<div class="ak-belum">Perubahan belum disimpan</div>' : '') : '<div class="note warn">Pilih minimal satu hari kirim.</div>';
+        var tb = el.querySelector('#akSimpan'); if (tb) tb.disabled = !h.length;
+      }
+      ringkasan();
+      el.onchange = ringkasan;
       el.onclick = function (e) {
         var p = e.target.getAttribute('data-pilih');
-        if (p) kotak().forEach(function (c) { c.checked = p.split(',').indexOf(c.value) >= 0; });
+        if (p) { kotak().forEach(function (c) { c.checked = p.split(',').indexOf(c.value) >= 0; }); ringkasan(); }
         if (e.target.id === 'akKembali') A.go('kalender');
         if (e.target.id === 'akSimpan') {
-          var hari = kotak().filter(function (c) { return c.checked; }).map(function (c) { return c.value; }).join(',');
-          if (!hari) return A.toast('Pilih minimal satu hari kirim', 'warn');
+          var hari = terpilih().join(',');
           A.busy('Menyimpan jadwal kirim...', A.api('kal.aturan', { hari: hari, jam: Number(el.querySelector('#akJam').value) }))
             .then(function (x) { D = x; A.toast('Jadwal kirim disimpan'); A.go('kalender'); })
             .catch(function (er) { A.toast(er.message, 'err'); });
