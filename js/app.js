@@ -95,6 +95,7 @@
     return null;
   }
   function logout(silent) {
+    $('#modalRoot').innerHTML = ''; document.documentElement.classList.remove('modal-open');
     localStorage.removeItem('esbs_sess');
     document.documentElement.classList.remove('has-sess');
     S.token = null; S.user = null; S.sbs = null;
@@ -159,6 +160,45 @@
     buildNav();
     var v = (location.hash || '').replace('#', '');
     go(TITLES[v] ? v : 'kalender');
+    cekWajibGanti();
+  }
+  /* ---------------- aturan password ---------------- */
+  var SYARAT_PW = 'Minimal 8 karakter, wajib ada huruf besar, huruf kecil, dan karakter khusus (misalnya ! @ # $).';
+  function pwSah(p) { return p.length >= 8 && /[A-Z]/.test(p) && /[a-z]/.test(p) && /[^A-Za-z0-9\s]/.test(p); }
+  function pwAcak() {
+    var set = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnpqrstuvwxyz', '23456789', '!@#$%*?'];
+    var r = function (n) { var x = new Uint32Array(1); crypto.getRandomValues(x); return x[0] % n; };
+    var out = set.map(function (s) { return s[r(s.length)]; }), semua = set.join('');
+    while (out.length < 10) out.push(semua[r(semua.length)]);
+    for (var i = out.length - 1; i > 0; i--) { var j = r(i + 1), t = out[i]; out[i] = out[j]; out[j] = t; }
+    return out.join('');
+  }
+  /* Akun baru atau hasil reset wajib ganti password sebelum memakai aplikasi */
+  function cekWajibGanti() {
+    var token = S.token;
+    api('me.password', { cek: true }).then(function (d) { if (d && d.wajib && S.token === token) wajibGanti(); }).catch(function () {});
+  }
+  function wajibGanti() {
+    if ($('#wgSimpan')) return;
+    var ov = openModal('<div class="modal-head"><h3>Ganti password dulu</h3></div><p class="note">Password Anda masih password sementara dari admin. Buat password baru untuk melanjutkan.</p><div class="form-grid mt">' +
+      '<div class="fg"><label>Password sementara</label><input type="password" id="wgL" autocomplete="current-password"></div>' +
+      '<div class="fg"><label>Password baru</label><input type="password" id="wgB" autocomplete="new-password"><div class="pw-syarat">' + SYARAT_PW + '</div></div>' +
+      '<div class="fg"><label>Ulangi password baru</label><input type="password" id="wgU" autocomplete="new-password"></div></div>' +
+      '<div class="form-error hidden" id="wgEr"></div><div class="modal-foot"><button class="btn-ghost" id="wgKeluar">Keluar</button><button class="btn-accent" id="wgSimpan">Simpan password</button></div>');
+    ov.remove = ov.close = function () {};   /* tidak bisa ditutup dengan klik di luar */
+    var tutup = function () { Element.prototype.remove.call(ov); if (!document.querySelector('.modal-overlay')) document.documentElement.classList.remove('modal-open'); };
+    var er = ov.querySelector('#wgEr'), gagal = function (t) { er.textContent = t; er.classList.remove('hidden'); };
+    ov.querySelector('#wgKeluar').onclick = function () { tutup(); $('#navLogout').click(); };
+    ov.querySelector('#wgSimpan').onclick = function () {
+      var b = this, lama = ov.querySelector('#wgL').value, baru = ov.querySelector('#wgB').value;
+      er.classList.add('hidden');
+      if (!lama) return gagal('Isi password sementara.');
+      if (!pwSah(baru)) return gagal(SYARAT_PW);
+      if (baru === lama) return gagal('Password baru harus berbeda dari password sementara.');
+      if (baru !== ov.querySelector('#wgU').value) return gagal('Ulangan password belum sama.');
+      spin(b, true);
+      api('me.password', { lama: lama, baru: baru }).then(function () { tutup(); toast('Password diganti'); }).catch(function (e) { gagal(e.message); spin(b, false); });
+    };
   }
   function go(view, pre) {
     if (pre) S.posterPre = pre;
@@ -1051,28 +1091,46 @@
     return api('users.list').then(function (rows) {
       el.innerHTML = '<div class="section-card"><div class="section-toolbar"><div class="section-title">' + ic('users') + ' Kelola User</div><button class="btn-accent" data-act="add">+ Tambah user</button></div>' +
         '<div class="note"><b>Admin</b>: semua menu. <b>Editor</b>: upload, topik, buat poster, approve, kirim. <b>Verifikator</b>: memeriksa, edit teks, setujui/tolak, kunci jadwal. <b>Viewer</b>: hanya melihat.</div>' +
-        '<div class="table-container"><table><thead><tr><th>Username</th><th>Nama</th><th>Peran</th><th>Status</th><th>Login terakhir</th><th></th></tr></thead><tbody>' +
-        rows.map(function (u) { return '<tr><td class="cell-main">' + esc(u.username) + '</td><td>' + esc(u.nama) + '</td><td>' + esc(u.role) + '</td><td>' + (u.status === 'Aktif' ? '<span class="badge badge-ok">Aktif</span>' : '<span class="badge badge-danger">Nonaktif</span>') + '</td><td class="nw">' + esc(u.login || '-') + '</td><td><div class="row-actions"><button class="btn-ghost btn-sm" data-act="edit" data-u="' + esc(u.username) + '">Ubah</button>' + (u.username !== S.user.username ? '<button class="btn-outline-danger btn-sm" data-act="del" data-u="' + esc(u.username) + '">Hapus</button>' : '') + '</div></td></tr>'; }).join('') + '</tbody></table></div></div>';
+        '<div class="table-container"><table class="tb-user"><thead><tr><th>Username</th><th>Nama</th><th>Peran</th><th>Status</th><th>Login terakhir</th><th></th></tr></thead><tbody>' +
+        rows.map(function (u) { return '<tr><td class="cell-main">' + esc(u.username) + '</td><td>' + esc(u.nama) + '</td><td>' + esc(u.role) + '</td><td>' + (u.status === 'Aktif' ? '<span class="badge badge-ok">Aktif</span>' : '<span class="badge badge-danger">Nonaktif</span>') + (u.wajib ? ' <span class="badge badge-warn">Belum ganti password</span>' : '') + '</td><td class="nw">' + esc(u.login || '-') + '</td><td><div class="row-actions"><button class="btn-ghost btn-sm" data-act="edit" data-u="' + esc(u.username) + '">Ubah</button>' + (String(u.username) !== String(S.user.username) ? '<button class="btn-ghost btn-sm" data-act="reset" data-u="' + esc(u.username) + '">Reset password</button><button class="btn-outline-danger btn-sm" data-act="del" data-u="' + esc(u.username) + '">Hapus</button>' : '') + '</div></td></tr>'; }).join('') + '</tbody></table></div></div>';
       el.onclick = function (e) {
         var b = e.target.closest('[data-act]'); if (!b) return;
-        var u = rows.filter(function (x) { return x.username === b.dataset.u; })[0];
+        var u = rows.filter(function (x) { return String(x.username) === b.dataset.u; })[0];
+        if (b.dataset.act === 'reset') resetPw(u);
         if (b.dataset.act === 'add') openUser(null);
         if (b.dataset.act === 'edit') openUser(u);
         if (b.dataset.act === 'del') confirmBox('Hapus user ' + u.username + '?', 'Hapus', true).then(function (ok) { if (ok) api('users.delete', { username: u.username }).then(function () { toast('User dihapus'); go('users'); }).catch(function (er) { toast(er.message, 'err'); }); });
       };
     });
   }
+  function resetPw(u) {
+    var ov = openModal('<div class="modal-head"><h3>Reset password</h3><button class="btn-x" data-close>&times;</button></div><p class="note">Akun <b>' + esc(u.username) + '</b> (' + esc(u.nama) + '). Berikan password sementara ini kepada orangnya. Ia wajib menggantinya saat masuk.</p>' +
+      '<div class="form-grid mt"><div class="fg"><label>Password sementara</label><input type="text" id="rP" autocomplete="off" spellcheck="false" value="' + esc(pwAcak()) + '"><div class="pw-syarat">' + SYARAT_PW + '</div></div></div>' +
+      '<div class="modal-foot"><button class="btn-ghost" data-close>Batal</button><button class="btn-ghost" id="rSalin">Salin</button><button class="btn-accent" id="rSave">Reset password</button></div>');
+    ov.querySelector('#rSalin').onclick = function () { var i = ov.querySelector('#rP'); i.select(); (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.reject()).then(function () { toast('Password disalin'); }).catch(function () { toast('Salin manual dari kolom', 'warn'); }); };
+    ov.querySelector('#rSave').onclick = function () {
+      var b = this, pw = ov.querySelector('#rP').value;
+      if (!pwSah(pw)) return toast(SYARAT_PW, 'err');
+      spin(b, true);
+      api('users.save', { username: String(u.username), nama: u.nama, role: u.role, status: u.status, password: pw })
+        .then(function () { toast('Password direset. Sampaikan password sementara ke pengguna.'); ov.close(); go('users'); }).catch(function (e) { toast(e.message, 'err'); spin(b, false); });
+    };
+  }
   function openUser(u) {
     var isNew = !u; u = u || { username: '', nama: '', role: 'viewer', status: 'Aktif' };
     var ov = openModal('<div class="modal-head"><h3>' + (isNew ? 'Tambah user' : 'Ubah user') + '</h3><button class="btn-x" data-close>&times;</button></div><div class="form-grid">' +
-      '<div class="fg"><label>Username</label><input id="uU" value="' + esc(u.username) + '" ' + (isNew ? '' : 'readonly') + ' placeholder="huruf kecil, angka, titik, strip"></div>' +
+      '<div class="fg"><label>Username (ID pegawai)</label><input id="uU" value="' + esc(u.username) + '" ' + (isNew ? 'inputmode="numeric" maxlength="6" autocomplete="off"' : 'readonly') + ' placeholder="6 digit angka"></div>' +
       '<div class="fg"><label>Nama lengkap</label><input id="uN" value="' + esc(u.nama) + '"></div>' +
       '<div class="fg c6"><label>Peran</label><select id="uR">' + ['admin', 'editor', 'verifikator', 'viewer'].map(function (r) { return '<option ' + (r === u.role ? 'selected' : '') + '>' + r + '</option>'; }).join('') + '</select></div>' +
       '<div class="fg c6"><label>Status</label><select id="uS">' + ['Aktif', 'Nonaktif'].map(function (r) { return '<option ' + (r === u.status ? 'selected' : '') + '>' + r + '</option>'; }).join('') + '</select></div>' +
-      '<div class="fg"><label>' + (isNew ? 'Password awal (min 8 karakter)' : 'Password baru (kosongkan jika tidak diubah)') + '</label><input type="password" id="uP" autocomplete="new-password"></div></div>' +
+      '<div class="fg"><label>' + (isNew ? 'Password awal' : 'Password baru (kosongkan jika tidak diubah)') + '</label><input type="password" id="uP" autocomplete="new-password"><div class="pw-syarat">' + SYARAT_PW + ' Pengguna wajib menggantinya saat masuk.</div></div></div>' +
       '<div class="modal-foot"><button class="btn-ghost" data-close>Batal</button><button class="btn-accent" id="uSave">Simpan</button></div>');
+    if (isNew) ov.querySelector('#uU').oninput = function () { this.value = this.value.replace(/\D/g, '').slice(0, 6); };
     ov.querySelector('#uSave').onclick = function () {
-      var b = this; spin(b, true);
+      var b = this, pw = ov.querySelector('#uP').value;
+      if (isNew && !/^\d{6}$/.test(ov.querySelector('#uU').value)) return toast('Username wajib ID pegawai 6 digit.', 'err');
+      if ((isNew || pw) && !pwSah(pw)) return toast(SYARAT_PW, 'err');
+      spin(b, true);
       api('users.save', { username: ov.querySelector('#uU').value, nama: ov.querySelector('#uN').value, role: ov.querySelector('#uR').value, status: ov.querySelector('#uS').value, password: ov.querySelector('#uP').value })
         .then(function () { toast('User disimpan'); ov.close(); go('users'); }).catch(function (e) { toast(e.message, 'err'); spin(b, false); });
     };
@@ -1091,9 +1149,11 @@
   }
   function viewProfil(el) {
     el.innerHTML = '<div class="grid-2"><div class="section-card"><div class="section-title">' + ic('user') + ' Akun</div><dl class="kv mt"><dt>Username</dt><dd>' + esc(S.user.username) + '</dd><dt>Nama</dt><dd>' + esc(S.user.nama) + '</dd><dt>Peran</dt><dd>' + esc(S.user.role) + '</dd></dl></div>' +
-      '<div class="section-card"><div class="section-title">Ganti password</div><div class="form-grid mt"><div class="fg"><label>Password lama</label><input type="password" id="pL" autocomplete="current-password"></div><div class="fg"><label>Password baru (min 8 karakter)</label><input type="password" id="pB" autocomplete="new-password"></div></div><div class="mt"><button class="btn-accent" id="pSave">Simpan password</button></div></div></div>';
+      '<div class="section-card"><div class="section-title">Ganti password</div><div class="form-grid mt"><div class="fg"><label>Password lama</label><input type="password" id="pL" autocomplete="current-password"></div><div class="fg"><label>Password baru</label><input type="password" id="pB" autocomplete="new-password"><div class="pw-syarat">' + SYARAT_PW + '</div></div></div><div class="mt"><button class="btn-accent" id="pSave">Simpan password</button></div></div></div>';
     $('#pSave').onclick = function () {
-      var b = this; spin(b, true);
+      var b = this;
+      if (!pwSah($('#pB').value)) return toast(SYARAT_PW, 'err');
+      spin(b, true);
       api('me.password', { lama: $('#pL').value, baru: $('#pB').value }).then(function () { toast('Password diganti'); $('#pL').value = ''; $('#pB').value = ''; }).catch(function (e) { toast(e.message, 'err'); }).then(function () { spin(b, false); });
     };
     return Promise.resolve();
