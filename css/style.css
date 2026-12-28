@@ -584,3 +584,17 @@ th { background: #eaf2ff; color: #1e3a8a; }
   .tj-kartu .form-grid { grid-template-columns: minmax(0, 1fr); }
   .tj-kartu .tj-panel { padding: 14px; }
 }
+
+/* Jadwal kirim */
+.kh-ubah { margin-left: auto; min-height: 36px; padding: 0 14px; font-size: 13px; width: auto; }
+.kc.s-libur { background: #eef0f4; } .kc.s-libur .kc-st { color: #7a8799; }
+.ak { max-width: 640px; display: flex; flex-direction: column; gap: 14px; }
+.ak-hari { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.ak-hari label { position: relative; cursor: pointer; }
+.ak-hari input { position: absolute; opacity: 0; }
+.ak-hari span { display: flex; align-items: center; justify-content: center; min-height: 48px; border: 2px solid #dbe3f0; border-radius: 12px; font-weight: 700; font-size: 13px; color: #64748b; }
+.ak-hari input:checked + span { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+.ak-hari input:focus-visible + span { outline: 3px solid #93c5fd; }
+.ak-cepat, .ak-aksi { display: flex; gap: 10px; flex-wrap: wrap; }
+.ak select { min-height: 46px; max-width: 280px; }
+@media (max-width: 600px) { .ak-hari { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
