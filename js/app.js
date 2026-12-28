@@ -934,7 +934,7 @@
         '<div class="status-ubin"><small>Mode kirim</small><b>' + (kal.live ? 'Kirim nyata' : 'Simulasi') + '</b><span>' + (kal.live ? 'Pesan sampai ke WhatsApp' : 'Belum ada pesan yang dikirim') + '</span></div>' +
         '<div class="status-ubin"><small>Kirim otomatis 06.00 sampai 07.00</small><b>' + (kal.aktif ? 'Aktif' : 'Mati') + '</b><button class="btn-ghost btn-sm" data-act="kal">Atur di Jadwal Poster</button></div></div>' +
         (lama.aktif ? '<div class="note warn">Jadwal otomatis versi lama masih aktif. ' + (admin ? '<button class="btn-ghost btn-sm" data-act="lama">Matikan jadwal lama</button>' : 'Minta admin mematikannya.') + '</div>' : '');
-      var tujuan = admin ? settingsCard(defs.filter(function (x) { return x.key === 'FONNTE_TARGET' || x.key === 'FONNTE_MODE'; }), 'Fonnte', 'Tujuan pengiriman', '<div style="margin-bottom:14px"><button class="btn-ghost btn-sm" data-act="tf">Uji koneksi</button> <button class="btn-ghost btn-sm" data-act="grup">Pilih grup</button></div>') : '';
+      var tujuan = admin ? settingsCard(defs.filter(function (x) { return x.key === 'FONNTE_TARGET' || x.key === 'FONNTE_MODE'; }), 'Fonnte', 'Tujuan pengiriman', '<div style="margin-bottom:14px"><button class="btn-ghost btn-sm" data-act="tf">Uji koneksi</button> <button class="btn-ghost btn-sm" data-act="grup">Pilih tujuan</button></div>') : '';
       var logTbl = '<div class="section-card"><div class="section-title">Riwayat pengiriman</div><div class="table-container mt"><table><thead><tr><th>Waktu</th><th>Nomor</th><th>Judul</th><th>Status</th><th>Catatan</th></tr></thead><tbody>' +
         (sent.length ? sent.map(function (g) { return '<tr><td class="nw">' + esc(g.waktuKirim) + '</td><td class="nw">' + esc(g.nomor) + '</td><td>' + esc(g.judul) + '</td><td>' + stBadge(g.status) + '</td><td class="cell-sub">' + esc(String(g.catatan).slice(0, 160)) + '</td></tr>'; }).join('') : '<tr><td colspan="5" class="table-empty">Belum ada pengiriman</td></tr>') + '</tbody></table></div></div>';
       el.innerHTML = status + tujuan + logTbl;
@@ -947,18 +947,49 @@
     });
   }
 
-  /* Daftar grup WhatsApp dari Fonnte. Memilih grup hanya mengisi kolom tujuan; baru berlaku setelah Simpan. */
+  /* Pilih banyak tujuan: grup dari Fonnte dan nomor pribadi. Hanya mengisi kolom tujuan; baru berlaku setelah Simpan. */
   function pilihGrup(el, daftar) {
-    var ov = openModal('<div class="modal-head"><h3>Pilih grup</h3><button class="btn-x" data-close>&times;</button></div>' +
-      (daftar.length ? '<p class="section-hint">Ketuk satu grup, lalu tekan Simpan di halaman WhatsApp.</p>' + daftar.map(function (g, i) { return '<button class="btn-ghost" data-grup="' + i + '" style="display:block;width:100%;text-align:left;margin-bottom:8px">' + esc(g.nama) + '</button>'; }).join('')
-        : '<p class="section-hint">Tidak ada grup. Pastikan nomor pengirim sudah menjadi anggota grup, lalu coba lagi.</p>'));
-    ov.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-grup]'); if (!b) return;
-      var g = daftar[+b.dataset.grup], input = el.querySelector('[data-key="FONNTE_TARGET"]');
-      input.value = g.id;
-      var x = ov.querySelector('[data-close]'); if (x) x.click();
-      toast('Grup "' + g.nama + '" terpilih. Tekan Simpan untuk memakainya.', 'warn');
+    var input = el.querySelector('[data-key="FONNTE_TARGET"]');
+    var kini = input.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    var idGrup = daftar.map(function (g) { return g.id; });
+    var nomor = kini.filter(function (x) { return x.indexOf('@g.us') < 0; });
+    var lain = kini.filter(function (x) { return x.indexOf('@g.us') >= 0 && idGrup.indexOf(x) < 0; });
+    var ov = openModal('<div class="modal-head"><h3>Pilih tujuan</h3><button class="btn-x" data-close>&times;</button></div>' +
+      '<div class="form-grid"><div class="fg"><label>Nomor pribadi (pisahkan dengan koma atau baris baru)</label><textarea id="tjNo" rows="2" placeholder="0812..., 0813...">' + esc(nomor.join('\n')) + '</textarea></div>' +
+      '<div class="fg"><label>Grup</label><input id="tjCari" placeholder="Cari nama grup">' +
+      '<div style="max-height:38vh;overflow:auto;margin-top:8px">' +
+      (daftar.length ? daftar.map(function (g) { return '<label data-nama="' + esc(g.nama.toLowerCase()) + '" style="display:flex;gap:10px;align-items:center;padding:8px 4px;cursor:pointer"><input type="checkbox" value="' + esc(g.id) + '" ' + (kini.indexOf(g.id) >= 0 ? 'checked' : '') + ' style="width:18px;height:18px;flex:none"><span>' + esc(g.nama) + '</span></label>'; }).join('')
+        : '<p class="section-hint">Tidak ada grup. Pastikan nomor pengirim sudah menjadi anggota grup.</p>') +
+      '</div></div></div><p class="section-hint" id="tjInfo"></p>' +
+      '<div class="modal-foot"><button class="btn-ghost" data-close>Batal</button><button class="btn-accent" id="tjPakai">Pakai pilihan</button></div>');
+    var kotak = function () { return $$('input[type=checkbox]', ov); };
+    var baca = function () {
+      var salah = [], no = [];
+      ov.querySelector('#tjNo').value.split(/[,;\n]+/).forEach(function (t) {
+        t = t.trim(); if (!t) return;
+        var n = t.replace(/[\s().-]/g, '').replace(/^\+/, '').replace(/^0/, '62');
+        if (/^\d{9,15}$/.test(n)) { if (no.indexOf(n) < 0) no.push(n); } else salah.push(t);
+      });
+      var grup = kotak().filter(function (c) { return c.checked; }).map(function (c) { return c.value; }).concat(lain);
+      return { no: no, grup: grup, salah: salah };
+    };
+    var info = function () { var h = baca(); ov.querySelector('#tjInfo').textContent = 'Terpilih: ' + h.grup.length + ' grup, ' + h.no.length + ' nomor. Setiap tujuan memakai 1 kuota Fonnte per kiriman.'; };
+    info();
+    ov.addEventListener('change', info);
+    ov.querySelector('#tjNo').addEventListener('input', info);
+    ov.querySelector('#tjCari').addEventListener('input', function () {
+      var q = this.value.trim().toLowerCase();
+      $$('label[data-nama]', ov).forEach(function (l) { l.style.display = l.dataset.nama.indexOf(q) >= 0 ? 'flex' : 'none'; });
     });
+    ov.querySelector('#tjPakai').onclick = function () {
+      var h = baca();
+      if (h.salah.length) return toast('Nomor tidak dikenali: ' + h.salah.join(', '), 'err');
+      var semua = h.grup.concat(h.no);
+      if (!semua.length) return toast('Pilih minimal satu grup atau isi satu nomor', 'err');
+      input.value = semua.join(',');
+      ov.remove();
+      toast(semua.length + ' tujuan terpilih. Tekan Simpan untuk memakainya.', 'warn');
+    };
   }
 
   /* =====================================================================
