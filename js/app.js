@@ -934,15 +934,30 @@
         '<div class="status-ubin"><small>Mode kirim</small><b>' + (kal.live ? 'Kirim nyata' : 'Simulasi') + '</b><span>' + (kal.live ? 'Pesan sampai ke WhatsApp' : 'Belum ada pesan yang dikirim') + '</span></div>' +
         '<div class="status-ubin"><small>Kirim otomatis 06.00 sampai 07.00</small><b>' + (kal.aktif ? 'Aktif' : 'Mati') + '</b><button class="btn-ghost btn-sm" data-act="kal">Atur di Jadwal Poster</button></div></div>' +
         (lama.aktif ? '<div class="note warn">Jadwal otomatis versi lama masih aktif. ' + (admin ? '<button class="btn-ghost btn-sm" data-act="lama">Matikan jadwal lama</button>' : 'Minta admin mematikannya.') + '</div>' : '');
-      var tujuan = admin ? settingsCard(defs.filter(function (x) { return x.key === 'FONNTE_TARGET' || x.key === 'FONNTE_MODE'; }), 'Fonnte', 'Tujuan pengiriman', '<div style="margin-bottom:14px"><button class="btn-ghost btn-sm" data-act="tf">Uji koneksi</button></div>') : '';
+      var tujuan = admin ? settingsCard(defs.filter(function (x) { return x.key === 'FONNTE_TARGET' || x.key === 'FONNTE_MODE'; }), 'Fonnte', 'Tujuan pengiriman', '<div style="margin-bottom:14px"><button class="btn-ghost btn-sm" data-act="tf">Uji koneksi</button> <button class="btn-ghost btn-sm" data-act="grup">Pilih grup</button></div>') : '';
       var logTbl = '<div class="section-card"><div class="section-title">Riwayat pengiriman</div><div class="table-container mt"><table><thead><tr><th>Waktu</th><th>Nomor</th><th>Judul</th><th>Status</th><th>Catatan</th></tr></thead><tbody>' +
         (sent.length ? sent.map(function (g) { return '<tr><td class="nw">' + esc(g.waktuKirim) + '</td><td class="nw">' + esc(g.nomor) + '</td><td>' + esc(g.judul) + '</td><td>' + stBadge(g.status) + '</td><td class="cell-sub">' + esc(String(g.catatan).slice(0, 160)) + '</td></tr>'; }).join('') : '<tr><td colspan="5" class="table-empty">Belum ada pengiriman</td></tr>') + '</tbody></table></div></div>';
       el.innerHTML = status + tujuan + logTbl;
       bindSettings(el, {
         kal: function () { go('kalender'); },
         lama: function (b) { spin(b, true); api('jadwal.set', { aktif: false }).then(function () { toast('Jadwal lama dimatikan'); go('fonnte'); }).catch(function (e) { toast(e.message, 'err'); spin(b, false); }); },
+        grup: function (b) { spin(b, true); api('wa.groups').then(function (daftar) { pilihGrup(el, daftar); }).catch(function (e) { toast(e.message, 'err'); }).then(function () { spin(b, false); }); },
         tf: function (b) { spin(b, true); api('settings.testFonnte').then(function (r) { toast(r.catatan, r.simulasi ? 'warn' : 'ok'); }).catch(function (e) { toast(e.message, 'err'); }).then(function () { spin(b, false); }); }
       });
+    });
+  }
+
+  /* Daftar grup WhatsApp dari Fonnte. Memilih grup hanya mengisi kolom tujuan; baru berlaku setelah Simpan. */
+  function pilihGrup(el, daftar) {
+    var ov = openModal('<div class="modal-head"><h3>Pilih grup</h3><button class="btn-x" data-close>&times;</button></div>' +
+      (daftar.length ? '<p class="section-hint">Ketuk satu grup, lalu tekan Simpan di halaman WhatsApp.</p>' + daftar.map(function (g, i) { return '<button class="btn-ghost" data-grup="' + i + '" style="display:block;width:100%;text-align:left;margin-bottom:8px">' + esc(g.nama) + '</button>'; }).join('')
+        : '<p class="section-hint">Tidak ada grup. Pastikan nomor pengirim sudah menjadi anggota grup, lalu coba lagi.</p>'));
+    ov.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-grup]'); if (!b) return;
+      var g = daftar[+b.dataset.grup], input = el.querySelector('[data-key="FONNTE_TARGET"]');
+      input.value = g.id;
+      var x = ov.querySelector('[data-close]'); if (x) x.click();
+      toast('Grup "' + g.nama + '" terpilih. Tekan Simpan untuk memakainya.', 'warn');
     });
   }
 
