@@ -934,60 +934,110 @@
         '<div class="status-ubin"><small>Mode kirim</small><b>' + (kal.live ? 'Kirim nyata' : 'Simulasi') + '</b><span>' + (kal.live ? 'Pesan sampai ke WhatsApp' : 'Belum ada pesan yang dikirim') + '</span></div>' +
         '<div class="status-ubin"><small>Kirim otomatis 06.00 sampai 07.00</small><b>' + (kal.aktif ? 'Aktif' : 'Mati') + '</b><button class="btn-ghost btn-sm" data-act="kal">Atur di Jadwal Poster</button></div></div>' +
         (lama.aktif ? '<div class="note warn">Jadwal otomatis versi lama masih aktif. ' + (admin ? '<button class="btn-ghost btn-sm" data-act="lama">Matikan jadwal lama</button>' : 'Minta admin mematikannya.') + '</div>' : '');
-      var tujuan = admin ? settingsCard(defs.filter(function (x) { return x.key === 'FONNTE_TARGET' || x.key === 'FONNTE_MODE'; }), 'Fonnte', 'Tujuan pengiriman', '<div style="margin-bottom:14px"><button class="btn-ghost btn-sm" data-act="tf">Uji koneksi</button> <button class="btn-ghost btn-sm" data-act="grup">Pilih tujuan</button></div>') : '';
+      var tujuan = admin ? kartuTujuan(defs) : '';
       var logTbl = '<div class="section-card"><div class="section-title">Riwayat pengiriman</div><div class="table-container mt"><table><thead><tr><th>Waktu</th><th>Nomor</th><th>Judul</th><th>Status</th><th>Catatan</th></tr></thead><tbody>' +
         (sent.length ? sent.map(function (g) { return '<tr><td class="nw">' + esc(g.waktuKirim) + '</td><td class="nw">' + esc(g.nomor) + '</td><td>' + esc(g.judul) + '</td><td>' + stBadge(g.status) + '</td><td class="cell-sub">' + esc(String(g.catatan).slice(0, 160)) + '</td></tr>'; }).join('') : '<tr><td colspan="5" class="table-empty">Belum ada pengiriman</td></tr>') + '</tbody></table></div></div>';
       el.innerHTML = status + tujuan + logTbl;
+      if (admin) ringkasTujuan(el);
       bindSettings(el, {
         kal: function () { go('kalender'); },
         lama: function (b) { spin(b, true); api('jadwal.set', { aktif: false }).then(function () { toast('Jadwal lama dimatikan'); go('fonnte'); }).catch(function (e) { toast(e.message, 'err'); spin(b, false); }); },
-        grup: function (b) { spin(b, true); api('wa.groups').then(function (daftar) { pilihGrup(el, daftar); }).catch(function (e) { toast(e.message, 'err'); }).then(function () { spin(b, false); }); },
+        grup: function (b) { b.disabled = true; busy('Memuat daftar grup WhatsApp...', api('wa.groups')).then(function (daftar) { pilihGrup(el, daftar); }).catch(function (e) { toast(e.message, 'err'); }).then(function () { b.disabled = false; }); },
         tf: function (b) { spin(b, true); api('settings.testFonnte').then(function (r) { toast(r.catatan, r.simulasi ? 'warn' : 'ok'); }).catch(function (e) { toast(e.message, 'err'); }).then(function () { spin(b, false); }); }
       });
     });
   }
 
-  /* Pilih banyak tujuan: grup dari Fonnte dan nomor pribadi. Hanya mengisi kolom tujuan; baru berlaku setelah Simpan. */
+  /* Tujuan kirim: nilai disimpan di input tersembunyi, admin melihat ringkasannya. */
+  var namaGrup = {};
+  try { namaGrup = JSON.parse(localStorage.getItem('esbs_grup') || '{}') || {}; } catch (e) { }
+  function pecahTujuan(v) { return String(v || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); }
+  function labelTujuan(t) { return t.indexOf('@g.us') < 0 ? t : (namaGrup[t] || 'Grup ' + t.replace('@g.us', '').slice(-6)); }
+  function chipTujuan(t, teks) { return '<span class="chip">' + esc(teks) + '<button type="button" data-hapus="' + esc(t) + '" aria-label="Hapus ' + esc(teks) + '">&times;</button></span>'; }
+  function kartuTujuan(defs) {
+    var mode = defs.filter(function (x) { return x.key === 'FONNTE_MODE'; })[0];
+    var target = defs.filter(function (x) { return x.key === 'FONNTE_TARGET'; })[0] || { value: '' };
+    return '<div class="section-card" data-group="Fonnte"><div class="section-toolbar"><div class="section-title">Tujuan pengiriman</div><button class="btn-accent btn-sm" data-act="save">Simpan</button></div>' +
+      '<div class="form-grid">' + (mode ? fieldHTML(mode) : '') +
+      '<div class="fg c6"><label>Tujuan</label><div class="tj-tombol"><button type="button" class="btn-ghost" data-act="tf">Uji koneksi</button><button type="button" class="btn-ghost" data-act="grup">Pilih tujuan</button></div>' +
+      '<input type="hidden" data-key="FONNTE_TARGET" value="' + esc(target.value) + '"><div class="chips" id="tjRingkas"></div></div></div></div>';
+  }
+  function ringkasTujuan(el) {
+    var box = el.querySelector('#tjRingkas'), input = el.querySelector('[data-key="FONNTE_TARGET"]');
+    if (!box || !input) return;
+    var list = pecahTujuan(input.value);
+    box.innerHTML = list.length ? list.map(function (t) { return '<span class="chip">' + esc(labelTujuan(t)) + '</span>'; }).join('') : '<span class="help">Belum ada tujuan</span>';
+  }
+
+  /* Pilih banyak tujuan: nomor pribadi (dikunci jadi chip) dan grup dari Fonnte. Berlaku setelah Simpan. */
   function pilihGrup(el, daftar) {
-    var input = el.querySelector('[data-key="FONNTE_TARGET"]');
-    var kini = input.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
-    var idGrup = daftar.map(function (g) { return g.id; });
+    var input = el.querySelector('[data-key="FONNTE_TARGET"]'), kini = pecahTujuan(input.value);
+    daftar.forEach(function (g) { namaGrup[g.id] = g.nama; });
+    try { localStorage.setItem('esbs_grup', JSON.stringify(namaGrup)); } catch (e) { }
     var nomor = kini.filter(function (x) { return x.indexOf('@g.us') < 0; });
-    var lain = kini.filter(function (x) { return x.indexOf('@g.us') >= 0 && idGrup.indexOf(x) < 0; });
+    var grup = kini.filter(function (x) { return x.indexOf('@g.us') >= 0; });
     var ov = openModal('<div class="modal-head"><h3>Pilih tujuan</h3><button class="btn-x" data-close>&times;</button></div>' +
-      '<div class="form-grid"><div class="fg"><label>Nomor pribadi (pisahkan dengan koma atau baris baru)</label><textarea id="tjNo" rows="2" placeholder="0812..., 0813...">' + esc(nomor.join('\n')) + '</textarea></div>' +
-      '<div class="fg"><label>Grup</label><input id="tjCari" placeholder="Cari nama grup">' +
-      '<div style="max-height:38vh;overflow:auto;margin-top:8px">' +
-      (daftar.length ? daftar.map(function (g) { return '<label data-nama="' + esc(g.nama.toLowerCase()) + '" style="display:flex;gap:10px;align-items:center;padding:8px 4px;margin:0;cursor:pointer;text-transform:none;letter-spacing:0;font-size:14px;font-weight:500"><input type="checkbox" value="' + esc(g.id) + '" ' + (kini.indexOf(g.id) >= 0 ? 'checked' : '') + ' style="width:18px;height:18px;flex:none"><span>' + esc(g.nama) + '</span></label>'; }).join('')
+      '<div class="form-grid"><div class="fg"><label for="tjNo">Nomor pribadi</label><div class="chip-input"><span class="chips" id="tjNomor"></span><input id="tjNo" inputmode="tel" autocomplete="off" placeholder="Ketik nomor lalu koma"></div></div>' +
+      '<div class="fg"><label for="tjCari">Grup</label><input id="tjCari" placeholder="Cari nama grup"><div class="tj-daftar">' +
+      (daftar.length ? daftar.map(function (g) { return '<label data-nama="' + esc(g.nama.toLowerCase()) + '"><input type="checkbox" value="' + esc(g.id) + '" ' + (grup.indexOf(g.id) >= 0 ? 'checked' : '') + '><span>' + esc(g.nama) + '</span></label>'; }).join('')
         : '<p class="section-hint">Tidak ada grup. Pastikan nomor pengirim sudah menjadi anggota grup.</p>') +
-      '</div></div></div><p class="section-hint" id="tjInfo"></p>' +
+      '</div></div><div class="fg"><label>Tujuan terpilih</label><div class="chips tj-terpilih" id="tjPilih"></div></div></div><p class="section-hint" id="tjInfo"></p>' +
       '<div class="modal-foot"><button class="btn-ghost" data-close>Batal</button><button class="btn-accent" id="tjPakai">Pakai pilihan</button></div>');
-    var kotak = function () { return $$('input[type=checkbox]', ov); };
-    var baca = function () {
-      var salah = [], no = [];
-      ov.querySelector('#tjNo').value.split(/[,;\n]+/).forEach(function (t) {
+    var no = ov.querySelector('#tjNo');
+    var gambar = function () {
+      ov.querySelector('#tjNomor').innerHTML = nomor.map(function (n) { return chipTujuan(n, n); }).join('');
+      var semua = grup.concat(nomor);
+      ov.querySelector('#tjPilih').innerHTML = semua.length ? semua.map(function (t) { return chipTujuan(t, labelTujuan(t)); }).join('') : '<span class="section-hint">Belum ada</span>';
+      ov.querySelector('#tjInfo').textContent = grup.length + ' grup, ' + nomor.length + ' nomor. Setiap tujuan memakai 1 kuota Fonnte per kiriman.';
+    };
+    /* kunci nomor: 0 di depan langsung menjadi 62; yang tidak dikenali tetap di kolom */
+    var kunci = function (teks) {
+      var salah = [];
+      teks.split(/[,;\n]+/).forEach(function (t) {
         t = t.trim(); if (!t) return;
         var n = t.replace(/[\s().-]/g, '').replace(/^\+/, '').replace(/^0/, '62');
-        if (/^\d{9,15}$/.test(n)) { if (no.indexOf(n) < 0) no.push(n); } else salah.push(t);
+        if (/^\d{9,15}$/.test(n)) { if (nomor.indexOf(n) < 0) nomor.push(n); } else salah.push(t);
       });
-      var grup = kotak().filter(function (c) { return c.checked; }).map(function (c) { return c.value; }).concat(lain);
-      return { no: no, grup: grup, salah: salah };
+      no.value = salah.join(', ');
+      if (salah.length) toast('Nomor tidak dikenali: ' + salah.join(', '), 'err');
+      gambar();
+      return !salah.length;
     };
-    var info = function () { var h = baca(); ov.querySelector('#tjInfo').textContent = 'Terpilih: ' + h.grup.length + ' grup, ' + h.no.length + ' nomor. Setiap tujuan memakai 1 kuota Fonnte per kiriman.'; };
-    info();
-    ov.addEventListener('change', info);
-    ov.querySelector('#tjNo').addEventListener('input', info);
+    gambar();
+    no.addEventListener('input', function () { if (/[,;]/.test(no.value)) kunci(no.value); });
+    no.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); kunci(no.value); }
+      else if (e.key === 'Backspace' && !no.value && nomor.length) { nomor.pop(); gambar(); }
+    });
+    no.addEventListener('paste', function (e) {
+      var t = (e.clipboardData || window.clipboardData).getData('text');
+      if (/[,;\n]/.test(t)) { e.preventDefault(); kunci(no.value + t); }
+    });
+    no.addEventListener('blur', function () { if (/^[\d\s().+-]{9,}$/.test(no.value.trim())) kunci(no.value); });
+    ov.addEventListener('change', function (e) {
+      var c = e.target.closest('input[type=checkbox]'); if (!c) return;
+      grup = grup.filter(function (x) { return x !== c.value; });
+      if (c.checked) grup.push(c.value);
+      gambar();
+    });
+    ov.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-hapus]'); if (!b) return;
+      var t = b.dataset.hapus, hapus = function (x) { return x !== t; };
+      nomor = nomor.filter(hapus); grup = grup.filter(hapus);
+      $$('input[type=checkbox]', ov).forEach(function (c) { if (c.value === t) c.checked = false; });
+      gambar();
+    });
     ov.querySelector('#tjCari').addEventListener('input', function () {
       var q = this.value.trim().toLowerCase();
       $$('label[data-nama]', ov).forEach(function (l) { l.style.display = l.dataset.nama.indexOf(q) >= 0 ? 'flex' : 'none'; });
     });
     ov.querySelector('#tjPakai').onclick = function () {
-      var h = baca();
-      if (h.salah.length) return toast('Nomor tidak dikenali: ' + h.salah.join(', '), 'err');
-      var semua = h.grup.concat(h.no);
+      if (no.value.trim() && !kunci(no.value)) return;
+      var semua = grup.concat(nomor);
       if (!semua.length) return toast('Pilih minimal satu grup atau isi satu nomor', 'err');
       input.value = semua.join(',');
       ov.remove();
+      ringkasTujuan(el);
       toast(semua.length + ' tujuan terpilih. Tekan Simpan untuk memakainya.', 'warn');
     };
   }
