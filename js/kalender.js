@@ -140,7 +140,7 @@
       (A.can('admin') ? '<button class="kh-btn kh-ubah" data-k="aturkirim">Ubah</button><button class="saklar' + (D.aktif ? ' on' : '') + '" data-k="auto" role="switch" aria-checked="' + !!D.aktif + '" aria-label="Kirim otomatis"><span></span></button>' : '') + '</div></div>' +
       '<div class="kq" data-kuota="penuh"><div class="kq-angka">Memuat kuota AI...</div></div>' +
       '<div class="kg"><div class="kg-hari"><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span><span>Min</span></div><div class="kg-sel">' + sel + '</div></div>' +
-      '<div class="kal-legenda"><i class="s-kosong">Kosong</i><i class="s-cek">Perlu disetujui</i><i class="s-siap">Siap kirim</i><i class="s-kirim">Terkirim</i><i class="s-gagal">Gagal</i></div></div>';
+      '<div class="kal-legenda"><i class="s-kosong">Kosong</i><i class="s-cek">Perlu disetujui</i><i class="s-siap">Siap kirim</i><i class="s-kirim">Terkirim</i><i class="s-gagal">Gagal</i>' + (hariKirim().length < 7 ? '<i class="s-libur">Libur</i>' : '') + '</div></div>';
   }
 
   function viewHari() {
