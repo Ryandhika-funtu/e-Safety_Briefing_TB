@@ -958,7 +958,7 @@
       '<div class="form-grid"><div class="fg"><label>Nomor pribadi (pisahkan dengan koma atau baris baru)</label><textarea id="tjNo" rows="2" placeholder="0812..., 0813...">' + esc(nomor.join('\n')) + '</textarea></div>' +
       '<div class="fg"><label>Grup</label><input id="tjCari" placeholder="Cari nama grup">' +
       '<div style="max-height:38vh;overflow:auto;margin-top:8px">' +
-      (daftar.length ? daftar.map(function (g) { return '<label data-nama="' + esc(g.nama.toLowerCase()) + '" style="display:flex;gap:10px;align-items:center;padding:8px 4px;cursor:pointer"><input type="checkbox" value="' + esc(g.id) + '" ' + (kini.indexOf(g.id) >= 0 ? 'checked' : '') + ' style="width:18px;height:18px;flex:none"><span>' + esc(g.nama) + '</span></label>'; }).join('')
+      (daftar.length ? daftar.map(function (g) { return '<label data-nama="' + esc(g.nama.toLowerCase()) + '" style="display:flex;gap:10px;align-items:center;padding:8px 4px;margin:0;cursor:pointer;text-transform:none;letter-spacing:0;font-size:14px;font-weight:500"><input type="checkbox" value="' + esc(g.id) + '" ' + (kini.indexOf(g.id) >= 0 ? 'checked' : '') + ' style="width:18px;height:18px;flex:none"><span>' + esc(g.nama) + '</span></label>'; }).join('')
         : '<p class="section-hint">Tidak ada grup. Pastikan nomor pengirim sudah menjadi anggota grup.</p>') +
       '</div></div></div><p class="section-hint" id="tjInfo"></p>' +
       '<div class="modal-foot"><button class="btn-ghost" data-close>Batal</button><button class="btn-accent" id="tjPakai">Pakai pilihan</button></div>');
